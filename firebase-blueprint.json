@@ -1,0 +1,677 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Personal profile of a diploma engineering student using Takar Diary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 15,
+          "pattern": "^01[3-9][0-9]{8}$"
+        },
+        "institutionName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "openingBalanceMinor": {
+          "type": "integer"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "fullName", "phoneNumber", "institutionName", "openingBalanceMinor", "createdAt", "updatedAt"]
+    },
+    "PrivateAuth": {
+      "title": "PrivateAuth",
+      "description": "Server-only authentication credentials and rate-limit metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "phoneNumber": { "type": "string", "maxLength": 15 },
+        "passwordHash": { "type": "string", "maxLength": 256 },
+        "failedAttempts": { "type": "integer" },
+        "lockedUntil": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phoneNumber", "passwordHash", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user preferences including currency, notifications, and optional PIN lock.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["BDT"],
+          "maxLength": 10
+        },
+        "openingBalanceMinor": {
+          "type": "integer"
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "dueReminderDays": {
+          "type": "integer"
+        },
+        "pinLockEnabled": {
+          "type": "boolean"
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "currency", "openingBalanceMinor", "notificationsEnabled", "dueReminderDays", "pinLockEnabled", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Individual income or expense entry with integer minor units (paisa) and Asia/Dhaka date/time.",
+      "type": "object",
+      "properties": {
+        "transactionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transactionType": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "maxLength": 20
+        },
+        "amountMinor": {
+          "type": "integer"
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["নগদ টাকা", "বিকাশ", "নগদ", "রকেট", "ব্যাংক", "অন্যান্য"],
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "transactionDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "transactionTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "transactionTimestamp": {
+          "type": "integer"
+        },
+        "receiptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "externalPaymentTxId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "collegeFeeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "voided"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "transactionId",
+        "userId",
+        "transactionType",
+        "amountMinor",
+        "categoryId",
+        "categoryName",
+        "paymentMethod",
+        "description",
+        "note",
+        "transactionDate",
+        "transactionTime",
+        "transactionTimestamp",
+        "receiptId",
+        "receiptNumber",
+        "externalPaymentTxId",
+        "attachmentUrl",
+        "collegeFeeId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CollegeFee": {
+      "title": "CollegeFee",
+      "description": "Diploma engineering college fee record supporting partial payments and due tracking.",
+      "type": "object",
+      "properties": {
+        "feeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "feeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "feeCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "semester": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "totalAmountMinor": {
+          "type": "integer"
+        },
+        "paidAmountMinor": {
+          "type": "integer"
+        },
+        "remainingDueMinor": {
+          "type": "integer"
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unpaid", "partial", "paid"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "feeId",
+        "userId",
+        "feeName",
+        "feeCategory",
+        "semester",
+        "totalAmountMinor",
+        "paidAmountMinor",
+        "remainingDueMinor",
+        "dueDate",
+        "description",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Unique digital receipt generated 1:1 with each transaction.",
+      "type": "object",
+      "properties": {
+        "receiptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transactionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "receiptType": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "maxLength": 20
+        },
+        "amountMinor": {
+          "type": "integer"
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "transactionDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "transactionTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "externalPaymentTxId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "receiptFileUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receiptId",
+        "transactionId",
+        "userId",
+        "receiptNumber",
+        "receiptType",
+        "amountMinor",
+        "categoryName",
+        "paymentMethod",
+        "transactionDate",
+        "transactionTime",
+        "description",
+        "externalPaymentTxId",
+        "receiptFileUrl",
+        "generatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Custom or default income/expense category owned by a user.",
+      "type": "object",
+      "properties": {
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "categoryType": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "maxLength": 20
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["categoryId", "userId", "categoryName", "categoryType", "icon", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable record of important financial edits, deletions, and fee payments.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["transaction", "collegeFee", "category", "profile", "settings", "budget", "loan"],
+          "maxLength": 30
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "enum": ["create", "update", "delete", "payment"],
+          "maxLength": 20
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "userId", "entityType", "entityId", "action", "summary", "createdAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Monthly overall or category spending budget with threshold alert percentage.",
+      "type": "object",
+      "properties": {
+        "budgetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["overall", "category"],
+          "maxLength": 20
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "limitMinor": {
+          "type": "integer"
+        },
+        "alertThresholdPct": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "budgetId",
+        "userId",
+        "monthKey",
+        "scope",
+        "categoryName",
+        "limitMinor",
+        "alertThresholdPct",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Personal loan or receivable record supporting partial repayments and settlements.",
+      "type": "object",
+      "properties": {
+        "loanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "loanType": {
+          "type": "string",
+          "enum": ["borrowed", "lent"],
+          "maxLength": 20
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "personPhone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "totalAmountMinor": {
+          "type": "integer"
+        },
+        "settledAmountMinor": {
+          "type": "integer"
+        },
+        "remainingAmountMinor": {
+          "type": "integer"
+        },
+        "loanDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "partial", "settled"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "loanId",
+        "userId",
+        "loanType",
+        "personName",
+        "personPhone",
+        "totalAmountMinor",
+        "settledAmountMinor",
+        "remainingAmountMinor",
+        "loanDate",
+        "dueDate",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profile isolated to the owning user."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User preferences and optional PIN lock settings."
+    },
+    "/privateAuth/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateAuth" },
+      "description": "Server-only password hashes and rate-limit state; blocked from all client reads/writes."
+    },
+    "/phoneIndex/{phoneNumber}": {
+      "schema": { "$ref": "#/entities/PrivateAuth" },
+      "description": "Server-only phone number uniqueness index; blocked from all client reads/writes."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User-isolated income and expense records."
+    },
+    "/collegeFees/{feeId}": {
+      "schema": { "$ref": "#/entities/CollegeFee" },
+      "description": "User-isolated college fee entries and partial payment progress."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "User-isolated digital receipts generated 1:1 with transactions."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User-isolated custom and seeded income/expense categories."
+    },
+    "/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "User-isolated monthly spending budgets and alert thresholds."
+    },
+    "/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/Loan" },
+      "description": "User-isolated borrowed and lent money records with settlement tracking."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only user-isolated audit log entries."
+    }
+  }
+}

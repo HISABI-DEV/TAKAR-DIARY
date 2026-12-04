@@ -1,0 +1,6 @@
+{
+  "name": "টাকার ডায়েরি (TAKAR DIARY)",
+  "description": "ডিপ্লোমা ইঞ্জিনিয়ারিং শিক্ষার্থীদের ব্যক্তিগত ডিজিটাল হিসাবের খাতা — আয়, ব্যয়, কলেজের ফি, বকেয়া ও প্রিমিয়াম রসিদ ব্যবস্থাপনা।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
