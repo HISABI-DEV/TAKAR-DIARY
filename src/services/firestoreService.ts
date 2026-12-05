@@ -12,7 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { db, handleFirestoreError, OperationType, storage } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType, storage } from '../lib/firebase';
 import type {
   BudgetRecord,
   BudgetScope,
@@ -71,6 +71,17 @@ export async function initializeNewStudentAccount(input: {
     institutionName: clampStr(input.institutionName, 150),
     openingBalanceMinor: 0,
     avatarUrl: '',
+    department: '',
+    semester: '',
+    shift: '',
+    rollNumber: '',
+    registrationNumber: '',
+    session: '',
+    email: '',
+    address: '',
+    guardianPhone: '',
+    bloodGroup: '',
+    bio: '',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -177,6 +188,7 @@ export interface CreateTransactionInput {
   externalPaymentTxId: string;
   attachmentUrl: string;
   collegeFeeId?: string;
+  collegeReceiptSerial?: string;
   fixedIds?: {
     transactionId: string;
     receiptId: string;
@@ -195,6 +207,7 @@ export async function createTransactionWithReceipt(
   const cleanExtId = clampStr(input.externalPaymentTxId, 100);
   const cleanAttachment = clampStr(input.attachmentUrl, 1000);
   const cleanFeeId = clampStr(input.collegeFeeId ?? '', 128);
+  const cleanSerial = clampStr(input.collegeReceiptSerial ?? '', 64);
 
   const batch = writeBatch(db);
   const txRef = doc(db, 'transactions', ids.transactionId);
@@ -220,6 +233,7 @@ export async function createTransactionWithReceipt(
     externalPaymentTxId: cleanExtId,
     attachmentUrl: cleanAttachment,
     collegeFeeId: cleanFeeId,
+    collegeReceiptSerial: cleanSerial,
     status: 'completed',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -239,6 +253,7 @@ export async function createTransactionWithReceipt(
     description: cleanDesc,
     externalPaymentTxId: cleanExtId,
     receiptFileUrl: cleanAttachment,
+    collegeReceiptSerial: cleanSerial,
     generatedAt: serverTimestamp(),
   });
 
@@ -277,6 +292,7 @@ export async function updateTransactionWithReceipt(
     transactionTime: string;
     externalPaymentTxId: string;
     attachmentUrl: string;
+    collegeReceiptSerial?: string;
   }
 ): Promise<void> {
   const txTimestamp = toDhakaTimestampMs(updates.transactionDate, updates.transactionTime);
@@ -285,6 +301,12 @@ export async function updateTransactionWithReceipt(
   const cleanCatName = clampStr(updates.categoryName, 80) || 'অন্যান্য';
   const cleanExtId = clampStr(updates.externalPaymentTxId, 100);
   const cleanAttachment = clampStr(updates.attachmentUrl, 1000);
+  const cleanSerial = clampStr(
+    updates.collegeReceiptSerial !== undefined
+      ? updates.collegeReceiptSerial
+      : (tx.collegeReceiptSerial ?? ''),
+    64
+  );
 
   const batch = writeBatch(db);
   const txRef = doc(db, 'transactions', tx.transactionId);
@@ -305,6 +327,7 @@ export async function updateTransactionWithReceipt(
     transactionTimestamp: txTimestamp,
     externalPaymentTxId: cleanExtId,
     attachmentUrl: cleanAttachment,
+    collegeReceiptSerial: cleanSerial,
     status: 'completed',
     updatedAt: serverTimestamp(),
   });
@@ -319,6 +342,7 @@ export async function updateTransactionWithReceipt(
     description: cleanDesc,
     externalPaymentTxId: cleanExtId,
     receiptFileUrl: cleanAttachment,
+    collegeReceiptSerial: cleanSerial,
   });
 
   batch.set(logRef, {
@@ -363,7 +387,7 @@ export async function deleteTransactionWithReceipt(
   const logId = generateSimpleId('log');
   batch.set(doc(db, 'auditLogs', logId), {
     logId,
-    userId: tx.userId,
+    userId: auth.currentUser?.uid ?? tx.userId,
     entityType: 'transaction',
     entityId: tx.transactionId,
     action: 'delete',
@@ -391,11 +415,13 @@ export async function createCollegeFee(input: {
   transactionDate: string;
   transactionTime: string;
   externalPaymentTxId: string;
+  collegeReceiptSerial?: string;
 }): Promise<string> {
   const feeId = generateSimpleId('fee');
   const totalMinor = Math.round(input.totalAmountMinor);
   const paidMinor = Math.min(totalMinor, Math.max(0, Math.round(input.initialPaidMinor)));
   const dueMinor = totalMinor - paidMinor;
+  const cleanSerial = clampStr(input.collegeReceiptSerial ?? '', 64);
   const status: CollegeFeeRecord['status'] =
     dueMinor === 0 ? 'paid' : paidMinor > 0 ? 'partial' : 'unpaid';
 
@@ -411,6 +437,7 @@ export async function createCollegeFee(input: {
     remainingDueMinor: dueMinor,
     dueDate: input.dueDate,
     description: clampStr(input.description, 400),
+    collegeReceiptSerial: cleanSerial,
     status,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -439,6 +466,7 @@ export async function createCollegeFee(input: {
       externalPaymentTxId: clampStr(input.externalPaymentTxId, 100),
       attachmentUrl: '',
       collegeFeeId: feeId,
+      collegeReceiptSerial: cleanSerial,
       status: 'completed',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -458,6 +486,7 @@ export async function createCollegeFee(input: {
       description: desc,
       externalPaymentTxId: clampStr(input.externalPaymentTxId, 100),
       receiptFileUrl: '',
+      collegeReceiptSerial: cleanSerial,
       generatedAt: serverTimestamp(),
     });
   }
@@ -488,6 +517,7 @@ export async function payCollegeFeePartial(input: {
   transactionDate: string;
   transactionTime: string;
   externalPaymentTxId: string;
+  collegeReceiptSerial?: string;
   note: string;
 }): Promise<{ transactionId: string; receiptId: string; receiptNumber: string }> {
   const payMinor = Math.min(input.fee.remainingDueMinor, Math.round(input.paymentAmountMinor));
@@ -499,6 +529,7 @@ export async function payCollegeFeePartial(input: {
   const newDue = input.fee.totalAmountMinor - newPaid;
   const newStatus: CollegeFeeRecord['status'] =
     newDue === 0 ? 'paid' : newPaid > 0 ? 'partial' : 'unpaid';
+  const cleanSerial = clampStr(input.collegeReceiptSerial ?? '', 64);
 
   const ids = generateUniqueIds(input.transactionDate);
   const txTimestamp = toDhakaTimestampMs(input.transactionDate, input.transactionTime);
@@ -513,6 +544,7 @@ export async function payCollegeFeePartial(input: {
     paidAmountMinor: newPaid,
     remainingDueMinor: newDue,
     status: newStatus,
+    ...(cleanSerial ? { collegeReceiptSerial: cleanSerial } : {}),
     updatedAt: serverTimestamp(),
   });
 
@@ -534,6 +566,7 @@ export async function payCollegeFeePartial(input: {
     externalPaymentTxId: clampStr(input.externalPaymentTxId, 100),
     attachmentUrl: '',
     collegeFeeId: input.fee.feeId,
+    collegeReceiptSerial: cleanSerial,
     status: 'completed',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -553,6 +586,7 @@ export async function payCollegeFeePartial(input: {
     description: desc,
     externalPaymentTxId: clampStr(input.externalPaymentTxId, 100),
     receiptFileUrl: '',
+    collegeReceiptSerial: cleanSerial,
     generatedAt: serverTimestamp(),
   });
 
@@ -579,18 +613,21 @@ export async function payCollegeFeePartial(input: {
 }
 
 export async function deleteCollegeFee(fee: CollegeFeeRecord): Promise<void> {
+  const actorId = auth.currentUser?.uid ?? fee.userId;
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'collegeFees', fee.feeId));
+  const logId = generateSimpleId('log');
+  batch.set(doc(db, 'auditLogs', logId), {
+    logId,
+    userId: actorId,
+    entityType: 'collegeFee',
+    entityId: fee.feeId,
+    action: 'delete',
+    summary: clampStr(`কলেজ ফি মুছে ফেলা হয়েছে: ${fee.feeName || 'ফি'}`, 300),
+    createdAt: serverTimestamp(),
+  });
   try {
-    await deleteDoc(doc(db, 'collegeFees', fee.feeId));
-    const logId = generateSimpleId('log');
-    await setDoc(doc(db, 'auditLogs', logId), {
-      logId,
-      userId: fee.userId,
-      entityType: 'collegeFee',
-      entityId: fee.feeId,
-      action: 'delete',
-      summary: clampStr(`কলেজ ফি মুছে ফেলা হয়েছে: ${fee.feeName}`, 300),
-      createdAt: serverTimestamp(),
-    });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `collegeFees/${fee.feeId}`);
   }
@@ -639,6 +676,17 @@ export async function updateUserProfile(
     institutionName: string;
     openingBalanceMinor: number;
     avatarUrl: string;
+    department?: string;
+    semester?: string;
+    shift?: string;
+    rollNumber?: string;
+    registrationNumber?: string;
+    session?: string;
+    email?: string;
+    address?: string;
+    guardianPhone?: string;
+    bloodGroup?: string;
+    bio?: string;
   }
 ): Promise<void> {
   const batch = writeBatch(db);
@@ -646,7 +694,18 @@ export async function updateUserProfile(
     fullName: clampStr(updates.fullName, 100),
     institutionName: clampStr(updates.institutionName, 150),
     openingBalanceMinor: Math.max(0, Math.round(updates.openingBalanceMinor)),
-    avatarUrl: clampStr(updates.avatarUrl, 500),
+    avatarUrl: clampStr(updates.avatarUrl, 5000),
+    department: clampStr(updates.department ?? '', 100),
+    semester: clampStr(updates.semester ?? '', 40),
+    shift: clampStr(updates.shift ?? '', 30),
+    rollNumber: clampStr(updates.rollNumber ?? '', 40),
+    registrationNumber: clampStr(updates.registrationNumber ?? '', 40),
+    session: clampStr(updates.session ?? '', 30),
+    email: clampStr(updates.email ?? '', 120),
+    address: clampStr(updates.address ?? '', 250),
+    guardianPhone: clampStr(updates.guardianPhone ?? '', 20),
+    bloodGroup: clampStr(updates.bloodGroup ?? '', 15),
+    bio: clampStr(updates.bio ?? '', 250),
     updatedAt: serverTimestamp(),
   });
 
@@ -657,7 +716,7 @@ export async function updateUserProfile(
     entityType: 'profile',
     entityId: userId,
     action: 'update',
-    summary: 'প্রোফাইল এবং প্রারম্ভিক ব্যালেন্স হালনাগাদ করা হয়েছে',
+    summary: 'ব্যক্তিগত প্রোফাইল ও প্রারম্ভিক ব্যালেন্স হালনাগাদ করা হয়েছে',
     createdAt: serverTimestamp(),
   });
 
@@ -665,6 +724,25 @@ export async function updateUserProfile(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${userId}`);
+  }
+}
+
+export async function uploadProfileAvatar(
+  userId: string,
+  file: File,
+  fallbackDataUrl: string
+): Promise<string> {
+  try {
+    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '') || 'avatar.jpg';
+    const fileRef = ref(storage, `avatars/${userId}/${Date.now()}_${cleanName}`);
+    await uploadBytes(fileRef, file);
+    const url = await getDownloadURL(fileRef);
+    return url;
+  } catch {
+    if (fallbackDataUrl.length <= 4800) {
+      return fallbackDataUrl;
+    }
+    throw new Error('ছবির সাইজ বেশি বড় হয়েছে। অনুগ্রহ করে ছোট ছবি নির্বাচন করুন।');
   }
 }
 
@@ -770,6 +848,7 @@ export async function restoreValidatedBackup(
       remainingDueMinor: due,
       dueDate: f.dueDate,
       description: clampStr(f.description ?? '', 400),
+      collegeReceiptSerial: clampStr(f.collegeReceiptSerial ?? '', 64),
       status: due === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -828,6 +907,7 @@ export async function restoreValidatedBackup(
       externalPaymentTxId: t.externalPaymentTxId ?? '',
       attachmentUrl: t.attachmentUrl ?? '',
       collegeFeeId: t.collegeFeeId ?? '',
+      collegeReceiptSerial: t.collegeReceiptSerial ?? '',
       fixedIds: {
         transactionId: t.transactionId,
         receiptId,
@@ -984,7 +1064,7 @@ export async function deleteBudgetRecord(budget: BudgetRecord): Promise<void> {
   const logId = generateSimpleId('log');
   batch.set(doc(db, 'auditLogs', logId), {
     logId,
-    userId: budget.userId,
+    userId: auth.currentUser?.uid ?? budget.userId,
     entityType: 'budget',
     entityId: budget.budgetId,
     action: 'delete',
@@ -1227,7 +1307,7 @@ export async function deleteLoanRecord(loan: LoanRecord): Promise<void> {
   const logId = generateSimpleId('log');
   batch.set(doc(db, 'auditLogs', logId), {
     logId,
-    userId: loan.userId,
+    userId: auth.currentUser?.uid ?? loan.userId,
     entityType: 'loan',
     entityId: loan.loanId,
     action: 'delete',

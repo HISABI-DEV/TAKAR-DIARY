@@ -21,6 +21,8 @@ import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoansSheet } from './components/LoansSheet';
 import { MoreView } from './components/MoreView';
+import { DialpadProvider, useDialpad, useDialpadField } from './components/NumericDialpad';
+import { ProfileView } from './components/ProfileView';
 import { ReceiptVerifySheet } from './components/ReceiptVerifySheet';
 import { ReceiptViewerSheet } from './components/ReceiptViewerSheet';
 import { ReportsView } from './components/ReportsView';
@@ -87,6 +89,18 @@ function MainApp() {
   const [pinUnlocked, setPinUnlocked] = useState(false);
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState('');
+
+  const pinUnlockDial = useDialpadField({
+    id: 'app-pin-unlock',
+    label: 'APP LOCK PIN',
+    value: pinEntry,
+    mode: 'digits',
+    masked: true,
+    maxLength: 4,
+    fallbackInputMode: 'numeric',
+    onChange: (val) => setPinEntry(val.replace(/\D/g, '').slice(0, 4)),
+  });
+  const dialpad = useDialpad();
 
   // Global Action Sheets
   const [txSheetOpen, setTxSheetOpen] = useState(false);
@@ -338,6 +352,7 @@ function MainApp() {
       description: tx.description,
       externalPaymentTxId: tx.externalPaymentTxId,
       receiptFileUrl: tx.attachmentUrl,
+      collegeReceiptSerial: tx.collegeReceiptSerial ?? '',
       generatedAt: tx.createdAt,
     };
     setViewingReceipt(receiptObj);
@@ -396,7 +411,11 @@ function MainApp() {
   // Optional 4-digit PIN Lock Gate
   if (settings?.pinLockEnabled && settings.pinHash && !pinUnlocked) {
     return (
-      <div className="min-h-screen pearl-canvas flex items-center justify-center p-6">
+      <div
+        className={`min-h-screen pearl-canvas flex items-center justify-center p-6 transition-[padding] duration-200 ${
+          dialpad?.isOpen ? 'pb-[310px]' : ''
+        }`}
+      >
         <form
           onSubmit={(e) => void handlePinUnlock(e)}
           className="glass-card max-w-sm w-full rounded-[24px] p-7 text-center space-y-4"
@@ -417,12 +436,11 @@ function MainApp() {
           {pinError && <p className="text-xs font-bold text-[#F43F5E]">{pinError}</p>}
           <input
             type="password"
-            inputMode="numeric"
             maxLength={4}
-            autoFocus
             value={pinEntry}
             onChange={(e) => setPinEntry(e.target.value.replace(/\D/g, '').slice(0, 4))}
             placeholder="••••"
+            {...pinUnlockDial.inputProps}
             className="w-full min-h-[52px] text-center text-2xl tracking-[0.6em] font-bold rounded-[18px] bg-white/80 border border-white/90 text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
           />
           <button
@@ -573,7 +591,11 @@ function MainApp() {
   };
 
   return (
-    <div className="min-h-screen pearl-canvas pb-28 lg:pb-10">
+    <div
+      className={`min-h-screen pearl-canvas transition-[padding] duration-200 ${
+        dialpad?.isOpen ? 'pb-[320px]' : 'pb-28 lg:pb-10'
+      }`}
+    >
       {/* Desktop Top Navigation Bar */}
       <header className="hidden lg:block sticky top-0 z-30 bg-white/68 backdrop-blur-2xl backdrop-saturate-180 border-b border-white/85 shadow-[0_4px_24px_rgba(31,38,135,0.04)]">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
@@ -588,7 +610,8 @@ function MainApp() {
 
           <nav className="flex items-center gap-6">
             {navItems.map((item) => {
-              const active = activeTab === item.id;
+              const active =
+                activeTab === item.id || (activeTab === 'profile' && item.id === 'more');
               return (
                 <button
                   key={item.id}
@@ -667,6 +690,10 @@ function MainApp() {
               setMoreInitialSubSheet('settings');
               setActiveTab('more');
             }}
+            onOpenProfile={() => {
+              setMoreInitialSubSheet(null);
+              setActiveTab('profile');
+            }}
             onOpenBudgetSheet={() => setBudgetSheetOpen(true)}
             onOpenLoansSheet={() => setLoansSheetOpen(true)}
             onSelectTransaction={handleSelectDashboardTx}
@@ -728,6 +755,10 @@ function MainApp() {
               setViewingReceipt(r);
               setViewingReceiptTx(tx ?? null);
             }}
+            onOpenProfilePage={() => {
+              setMoreInitialSubSheet(null);
+              setActiveTab('profile');
+            }}
             onOpenBudgetSheet={() => setBudgetSheetOpen(true)}
             onOpenLoansSheet={() => setLoansSheetOpen(true)}
             onOpenVerifyReceipt={(q = '') => {
@@ -739,6 +770,21 @@ function MainApp() {
             initialSubSheet={moreInitialSubSheet}
           />
         )}
+
+        {activeTab === 'profile' && (
+          <ProfileView
+            userId={authUser.uid}
+            profile={profile}
+            transactionsCount={transactions.length}
+            receiptsCount={receipts.length}
+            collegeFeesCount={collegeFees.length}
+            onBack={() => {
+              setMoreInitialSubSheet(null);
+              setActiveTab('more');
+            }}
+            onNotify={notify}
+          />
+        )}
       </main>
 
       {/* Mobile Floating Glass Bottom Navigation */}
@@ -748,7 +794,8 @@ function MainApp() {
       >
         <div className="grid grid-cols-5 items-center">
           {navItems.map((item) => {
-            const active = activeTab === item.id;
+            const active =
+              activeTab === item.id || (activeTab === 'profile' && item.id === 'more');
             return (
               <button
                 key={item.id}
@@ -984,7 +1031,9 @@ function MainApp() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <MainApp />
+      <DialpadProvider>
+        <MainApp />
+      </DialpadProvider>
     </ErrorBoundary>
   );
 }

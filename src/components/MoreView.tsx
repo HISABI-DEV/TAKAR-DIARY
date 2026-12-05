@@ -31,7 +31,6 @@ import {
   logPasswordChanged,
   restoreValidatedBackup,
   toggleCategoryArchive,
-  updateUserProfile,
   updateUserSettings,
 } from '../services/firestoreService';
 import type {
@@ -55,10 +54,10 @@ import {
   phoneToInternalEmail,
   sha256Hex,
   toBanglaDigits,
-  toMinorUnits,
 } from '../utils/formatters';
 import { exportBackupJSON, exportTransactionsCSV } from '../utils/pdfExport';
 import { ActionSheet } from './ActionSheet';
+import { useDialpadField } from './NumericDialpad';
 import { PaymentMethodBadge } from './PaymentMethodBadge';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -74,6 +73,7 @@ interface MoreViewProps {
   categories: CategoryRecord[];
   auditLogs: AuditLogRecord[];
   onOpenReceipt: (receipt: ReceiptRecord, tx?: TransactionRecord) => void;
+  onOpenProfilePage: () => void;
   onOpenBudgetSheet: () => void;
   onOpenLoansSheet: () => void;
   onOpenVerifyReceipt: (initialQuery?: string) => void;
@@ -106,6 +106,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   categories,
   auditLogs,
   onOpenReceipt,
+  onOpenProfilePage,
   onOpenBudgetSheet,
   onOpenLoansSheet,
   onOpenVerifyReceipt,
@@ -114,14 +115,6 @@ export const MoreView: React.FC<MoreViewProps> = ({
   initialSubSheet = null,
 }) => {
   const [activeSheet, setActiveSheet] = useState<MoreSheet>(initialSubSheet);
-
-  // Profile edit state
-  const [fullName, setFullName] = useState(profile?.fullName ?? '');
-  const [institutionName, setInstitutionName] = useState(profile?.institutionName ?? '');
-  const [openingInput, setOpeningInput] = useState(
-    String((profile?.openingBalanceMinor ?? 0) / 100)
-  );
-  const [savingProfile, setSavingProfile] = useState(false);
 
   // Receipt search state
   const [receiptQuery, setReceiptQuery] = useState('');
@@ -150,11 +143,62 @@ export const MoreView: React.FC<MoreViewProps> = ({
   // Restore state
   const [restoring, setRestoring] = useState(false);
 
+  // Dialpad field bindings for PIN & Passwords
+  const pinDial = useDialpadField({
+    id: 'settings-pin-lock',
+    label: '৪ সংখ্যার APP LOCK PIN',
+    value: pinInput,
+    mode: 'digits',
+    masked: true,
+    maxLength: 4,
+    fallbackInputMode: 'numeric',
+    onChange: (val) => setPinInput(val.replace(/\D/g, '').slice(0, 4)),
+  });
+
+  const currentPassDial = useDialpadField({
+    id: 'settings-current-password',
+    label: 'বর্তমান পাসওয়ার্ড',
+    value: currentPassword,
+    mode: 'password',
+    masked: true,
+    maxLength: 128,
+    onChange: setCurrentPassword,
+  });
+
+  const newPassDial = useDialpadField({
+    id: 'settings-new-password',
+    label: 'নতুন পাসওয়ার্ড',
+    value: newPassword,
+    mode: 'password',
+    masked: true,
+    maxLength: 128,
+    onChange: setNewPassword,
+  });
+
+  const confirmNewPassDial = useDialpadField({
+    id: 'settings-confirm-new-password',
+    label: 'পাসওয়ার্ড নিশ্চিত করুন',
+    value: confirmNewPassword,
+    mode: 'password',
+    masked: true,
+    maxLength: 128,
+    onChange: setConfirmNewPassword,
+  });
+
+  const deletePassDial = useDialpadField({
+    id: 'settings-delete-password',
+    label: 'অ্যাকাউন্ট পাসওয়ার্ড',
+    value: deletePassword,
+    mode: 'password',
+    masked: true,
+    maxLength: 128,
+    onChange: setDeletePassword,
+  });
+
   const openSheet = (sheet: MoreSheet) => {
     if (sheet === 'profile') {
-      setFullName(profile?.fullName ?? '');
-      setInstitutionName(profile?.institutionName ?? '');
-      setOpeningInput(String((profile?.openingBalanceMinor ?? 0) / 100));
+      onOpenProfilePage();
+      return;
     }
     if (sheet === 'settings') {
       setPinEnabled(settings?.pinLockEnabled ?? false);
@@ -172,9 +216,12 @@ export const MoreView: React.FC<MoreViewProps> = ({
   const filteredReceipts = useMemo(() => {
     const q = receiptQuery.trim().toLowerCase();
     if (!q) return receipts;
-    return receipts.filter((r) =>
-      [
+    return receipts.filter((r) => {
+      const linkedTx = transactions.find((t) => t.transactionId === r.transactionId);
+      return [
         r.receiptNumber,
+        r.collegeReceiptSerial ?? '',
+        linkedTx?.collegeReceiptSerial ?? '',
         r.transactionId,
         r.categoryName,
         r.paymentMethod,
@@ -183,33 +230,9 @@ export const MoreView: React.FC<MoreViewProps> = ({
       ]
         .join(' ')
         .toLowerCase()
-        .includes(q)
-    );
-  }, [receipts, receiptQuery]);
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (fullName.trim().length < 2 || institutionName.trim().length < 2) {
-      onNotify('নাম ও প্রতিষ্ঠানের নাম সঠিকভাবে লিখুন।', 'error');
-      return;
-    }
-    setSavingProfile(true);
-    try {
-      const openingMinor = openingInput.trim() ? toMinorUnits(openingInput) : 0;
-      await updateUserProfile(userId, {
-        fullName: fullName.trim(),
-        institutionName: institutionName.trim(),
-        openingBalanceMinor: openingMinor,
-        avatarUrl: profile?.avatarUrl ?? '',
-      });
-      setActiveSheet(null);
-      onNotify('প্রোফাইল সফলভাবে হালনাগাদ হয়েছে!', 'success');
-    } catch {
-      onNotify('প্রোফাইল সংরক্ষণ করা যায়নি।', 'error');
-    } finally {
-      setSavingProfile(false);
-    }
-  };
+        .includes(q);
+    });
+  }, [receipts, transactions, receiptQuery]);
 
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -368,8 +391,8 @@ export const MoreView: React.FC<MoreViewProps> = ({
   }> = [
     {
       id: 'profile',
-      label: 'প্রোফাইল ও প্রারম্ভিক ব্যালেন্স',
-      subtitle: `${profile?.fullName ?? ''} · ${profile?.phoneNumber ?? ''}`,
+      label: 'প্রোফাইল',
+      subtitle: `${profile?.fullName ?? ''} · নাম, ঠিকানা, কলেজ ও প্রারম্ভিক ব্যালেন্স`,
       icon: <User className="w-5 h-5" />,
     },
     {
@@ -557,71 +580,6 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </button>
       </div>
 
-      {/* 1. Profile Sheet */}
-      <ActionSheet
-        isOpen={activeSheet === 'profile'}
-        onClose={() => setActiveSheet(null)}
-        title="প্রোফাইল ও প্রারম্ভিক ব্যালেন্স"
-        footer={
-          <button
-            type="submit"
-            form="profile-edit-form"
-            disabled={savingProfile}
-            className="w-full min-h-[48px] rounded-[18px] sky-white-gradient text-white font-bold text-sm"
-          >
-            {savingProfile ? 'সংরক্ষণ হচ্ছে...' : 'তথ্য সংরক্ষণ করুন'}
-          </button>
-        }
-      >
-        <form id="profile-edit-form" onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4">
-          <div className="champagne-sheen rounded-[20px] p-4 text-xs space-y-1">
-            <p className="text-[#64748B]">নিবন্ধিত ফোন নম্বর</p>
-            <p className="text-base font-bold text-[#0F172A] tabular-nums">
-              {profile?.phoneNumber}
-            </p>
-            <p className="text-[11px] text-[#64748B]">
-              অ্যাকাউন্ট তৈরি: {formatFirestoreTimestampDhaka(profile?.createdAt)}
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#0F172A] mb-1.5">পূর্ণ নাম</label>
-            <input
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="w-full min-h-[46px] px-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#0F172A] mb-1.5">প্রতিষ্ঠানের নাম</label>
-            <input
-              type="text"
-              required
-              value={institutionName}
-              onChange={(e) => setInstitutionName(e.target.value)}
-              className="w-full min-h-[46px] px-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
-              প্রারম্ভিক ব্যালেন্স (৳)
-            </label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={openingInput}
-              onChange={(e) => setOpeningInput(e.target.value)}
-              placeholder="প্রারম্ভিক ব্যালেন্স লিখুন"
-              className="w-full min-h-[46px] px-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm font-bold tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
-            />
-          </div>
-        </form>
-      </ActionSheet>
-
       {/* 2. Receipts Search & Archive Sheet */}
       <ActionSheet
         isOpen={activeSheet === 'receipts'}
@@ -648,7 +606,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
             type="text"
             value={receiptQuery}
             onChange={(e) => setReceiptQuery(e.target.value)}
-            placeholder="রসিদ নম্বর, ক্যাটাগরি বা তারিখ লিখুন..."
+            placeholder="রসিদ নম্বর, কলেজ সিরিয়াল বা তারিখ লিখুন..."
             className="w-full min-h-[46px] pl-10 pr-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
           />
         </div>
@@ -659,6 +617,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
           <div className="divide-y divide-[#E2E8F0]/75 glass-card rounded-[20px]">
             {filteredReceipts.map((r) => {
               const linkedTx = transactions.find((t) => t.transactionId === r.transactionId);
+              const serial = r.collegeReceiptSerial || linkedTx?.collegeReceiptSerial || '';
               return (
                 <button
                   key={r.receiptId}
@@ -674,6 +633,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                       </p>
                       <p className="text-[11px] text-[#64748B] truncate">
                         {formatBanglaDate(r.transactionDate)} · {formatBanglaTime(r.transactionTime)}
+                        {serial ? ` · সিরিয়াল #${serial}` : ''}
                       </p>
                     </div>
                   </div>
@@ -847,6 +807,31 @@ export const MoreView: React.FC<MoreViewProps> = ({
         }
       >
         <div className="space-y-5">
+          {/* Quick Profile Page Link */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSheet(null);
+              onOpenProfilePage();
+            }}
+            className="w-full glass-card rounded-[20px] p-4 flex items-center justify-between gap-3 text-left hover:bg-white/85 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-[14px] sky-white-gradient text-white flex items-center justify-center shrink-0">
+                <User className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#0F172A] truncate">
+                  {profile?.fullName || 'আমার প্রোফাইল'}
+                </p>
+                <p className="text-[11px] text-[#0284C7] font-semibold truncate">
+                  নাম, ঠিকানা, কলেজ ও প্রোফাইল তথ্য এডিট করুন
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#0284C7] shrink-0" />
+          </button>
+
           {/* App Lock & Notifications */}
           <div className="glass-card rounded-[20px] p-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -884,11 +869,11 @@ export const MoreView: React.FC<MoreViewProps> = ({
               {pinEnabled && (
                 <input
                   type="password"
-                  inputMode="numeric"
                   maxLength={4}
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   placeholder={settings?.pinHash ? 'নতুন PIN দিন (পরিবর্তন করতে)' : '৪ সংখ্যার PIN লিখুন'}
+                  {...pinDial.inputProps}
                   className="w-full min-h-[44px] px-4 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] tabular-nums placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
                 />
               )}
@@ -904,6 +889,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="আপনার বর্তমান পাসওয়ার্ড দিন"
+              {...currentPassDial.inputProps}
               className="w-full min-h-[44px] px-3.5 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
             />
             <input
@@ -913,6 +899,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="আপনার নতুন পাসওয়ার্ড দিন"
+              {...newPassDial.inputProps}
               className="w-full min-h-[44px] px-3.5 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
             />
             <input
@@ -922,6 +909,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
               value={confirmNewPassword}
               onChange={(e) => setConfirmNewPassword(e.target.value)}
               placeholder="নতুন পাসওয়ার্ড পুনরায় লিখুন"
+              {...confirmNewPassDial.inputProps}
               className="w-full min-h-[44px] px-3.5 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
             />
             <button
@@ -1055,6 +1043,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 value={deletePassword}
                 onChange={(e) => setDeletePassword(e.target.value)}
                 placeholder="আপনার পাসওয়ার্ড দিন"
+                {...deletePassDial.inputProps}
                 className="w-full min-h-[46px] px-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
               />
             </div>

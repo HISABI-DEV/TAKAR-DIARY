@@ -35,6 +35,17 @@ export interface UserProfile {
   institutionName: string;
   openingBalanceMinor: number;
   avatarUrl: string;
+  department?: string;
+  semester?: string;
+  shift?: string;
+  rollNumber?: string;
+  registrationNumber?: string;
+  session?: string;
+  email?: string;
+  address?: string;
+  guardianPhone?: string;
+  bloodGroup?: string;
+  bio?: string;
   createdAt: unknown;
   updatedAt: unknown;
 }
@@ -78,6 +89,7 @@ export interface TransactionRecord {
   externalPaymentTxId: string;
   attachmentUrl: string;
   collegeFeeId: string;
+  collegeReceiptSerial?: string;
   status: 'completed' | 'voided';
   createdAt: unknown;
   updatedAt: unknown;
@@ -94,6 +106,7 @@ export interface CollegeFeeRecord {
   remainingDueMinor: number;
   dueDate: string; // YYYY-MM-DD
   description: string;
+  collegeReceiptSerial?: string;
   status: 'unpaid' | 'partial' | 'paid';
   createdAt: unknown;
   updatedAt: unknown;
@@ -113,6 +126,7 @@ export interface ReceiptRecord {
   description: string;
   externalPaymentTxId: string;
   receiptFileUrl: string;
+  collegeReceiptSerial?: string;
   generatedAt: unknown;
 }
 
@@ -176,10 +190,11 @@ export interface PendingOfflineTransaction {
     externalPaymentTxId: string;
     attachmentUrl: string;
     collegeFeeId: string;
+    collegeReceiptSerial?: string;
   };
   queuedAt: number;
   status: 'pending' | 'syncing' | 'failed';
   errorMessage?: string;
 }
 
-export type AppTab = 'home' | 'transactions' | 'college' | 'reports' | 'more';
+export type AppTab = 'home' | 'transactions' | 'college' | 'reports' | 'more' | 'profile';

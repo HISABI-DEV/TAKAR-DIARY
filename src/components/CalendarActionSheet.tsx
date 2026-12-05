@@ -58,25 +58,28 @@ export const CalendarActionSheet: React.FC<CalendarActionSheetProps> = ({
   const [pickerMode, setPickerMode] = useState<'month' | 'year' | 'hour' | 'minute' | null>(null);
   const activeMonthRef = useRef<HTMLButtonElement>(null);
   const activeYearRef = useRef<HTMLButtonElement>(null);
+  const activeHourRef = useRef<HTMLButtonElement>(null);
+  const activeMinuteRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (pickerMode === 'month') {
-      requestAnimationFrame(() => {
-        activeMonthRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'nearest',
-        });
+    const targetRef =
+      pickerMode === 'month'
+        ? activeMonthRef
+        : pickerMode === 'year'
+        ? activeYearRef
+        : pickerMode === 'hour'
+        ? activeHourRef
+        : pickerMode === 'minute'
+        ? activeMinuteRef
+        : null;
+    if (!targetRef) return;
+    requestAnimationFrame(() => {
+      targetRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+        inline: 'nearest',
       });
-    } else if (pickerMode === 'year') {
-      requestAnimationFrame(() => {
-        activeYearRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'nearest',
-        });
-      });
-    }
+    });
   }, [pickerMode]);
 
   useEffect(() => {
@@ -430,62 +433,92 @@ export const CalendarActionSheet: React.FC<CalendarActionSheetProps> = ({
         </div>
       </ActionSheet>
 
-      {/* Modern Sliding Action Sheet: Hour Picker */}
+      {/* Modern Sliding Action Sheet: Hour Picker (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={pickerMode === 'hour'}
         onClose={() => setPickerMode(null)}
         title="ঘণ্টা নির্বাচন করুন"
+        subtitle="উপর-নিচে স্ক্রল করে ঘণ্টা ট্যাপ করুন"
         zIndexClass="z-[90]"
       >
-        <div className="grid grid-cols-4 gap-2.5">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[54dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {HOUR_OPTIONS.map((h) => {
             const active = hour12 === h;
             return (
               <button
                 key={h}
+                ref={active ? activeHourRef : undefined}
                 type="button"
                 onClick={() => {
                   setHour12(h);
                   setPickerMode(null);
                 }}
-                className={`min-h-[48px] rounded-[18px] border text-sm font-bold tabular-nums flex items-center justify-center transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[48px] px-4 rounded-[18px] border text-sm font-bold tabular-nums flex items-center justify-between gap-2 transition-all ${
                   active
-                    ? 'sky-white-gradient text-white border-transparent shadow-sm'
-                    : 'bg-white/80 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
+                    ? 'sky-white-gradient text-white border-transparent shadow-md'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
                 }`}
               >
-                {toBanglaDigits(String(h).padStart(2, '0'))}
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className={`w-7 h-7 rounded-[10px] text-xs font-extrabold tabular-nums flex items-center justify-center ${
+                      active ? 'bg-white/25 text-white' : 'bg-[#F0F9FF] text-[#0284C7]'
+                    }`}
+                  >
+                    {toBanglaDigits(String(h).padStart(2, '0'))}
+                  </span>
+                  <span>{toBanglaDigits(h)} টা</span>
+                </span>
+                {active && <Check className="w-4 h-4 shrink-0" />}
               </button>
             );
           })}
         </div>
       </ActionSheet>
 
-      {/* Modern Sliding Action Sheet: Minute Picker */}
+      {/* Modern Sliding Action Sheet: Minute Picker (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={pickerMode === 'minute'}
         onClose={() => setPickerMode(null)}
         title="মিনিট নির্বাচন করুন"
+        subtitle="উপর-নিচে স্ক্রল করে মিনিট ট্যাপ করুন"
         zIndexClass="z-[90]"
       >
-        <div className="grid grid-cols-5 gap-2">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[54dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {MINUTE_OPTIONS.map((m) => {
             const active = minute === m;
             return (
               <button
                 key={m}
+                ref={active ? activeMinuteRef : undefined}
                 type="button"
                 onClick={() => {
                   setMinute(m);
                   setPickerMode(null);
                 }}
-                className={`min-h-[42px] rounded-[14px] border text-xs font-bold tabular-nums flex items-center justify-center transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[48px] px-4 rounded-[18px] border text-sm font-bold tabular-nums flex items-center justify-between gap-2 transition-all ${
                   active
-                    ? 'sky-white-gradient text-white border-transparent shadow-sm'
-                    : 'bg-white/80 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
+                    ? 'sky-white-gradient text-white border-transparent shadow-md'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
                 }`}
               >
-                {toBanglaDigits(String(m).padStart(2, '0'))}
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className={`w-7 h-7 rounded-[10px] text-xs font-extrabold tabular-nums flex items-center justify-center ${
+                      active ? 'bg-white/25 text-white' : 'bg-[#F0F9FF] text-[#0284C7]'
+                    }`}
+                  >
+                    {toBanglaDigits(String(m).padStart(2, '0'))}
+                  </span>
+                  <span>{toBanglaDigits(String(m).padStart(2, '0'))} মিনিট</span>
+                </span>
+                {active && <Check className="w-4 h-4 shrink-0" />}
               </button>
             );
           })}

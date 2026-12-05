@@ -134,7 +134,7 @@ export const ReceiptVerifySheet: React.FC<ReceiptVerifySheetProps> = ({
             type="text"
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
-            placeholder="রসিদ নম্বর (TD-...) বা QR কোড লিখুন"
+            placeholder="রসিদ নম্বর, কলেজ সিরিয়াল বা QR কোড লিখুন"
             className="w-full min-h-[48px] pl-10 pr-4 rounded-[18px] bg-white/85 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
           />
         </div>
@@ -201,6 +201,14 @@ export const ReceiptVerifySheet: React.FC<ReceiptVerifySheetProps> = ({
                   {result.receipt.receiptNumber}
                 </span>
               </div>
+              {(result.receipt.collegeReceiptSerial || result.transaction?.collegeReceiptSerial) && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#64748B]">কলেজ রসিদ সিরিয়াল</span>
+                  <span className="font-extrabold tabular-nums text-[#0369A1]">
+                    #{result.receipt.collegeReceiptSerial || result.transaction?.collegeReceiptSerial}
+                  </span>
+                </div>
+              )}
               {result.verifyCode && (
                 <div className="flex justify-between gap-2">
                   <span className="text-[#64748B]">ভেরিফিকেশন কোড</span>

@@ -50,6 +50,7 @@ interface DashboardViewProps {
   onNavigate: (tab: AppTab) => void;
   onOpenNotifications: () => void;
   onOpenSettings: () => void;
+  onOpenProfile?: () => void;
   onOpenBudgetSheet: () => void;
   onOpenLoansSheet: () => void;
   onSelectTransaction: (tx: TransactionRecord) => void;
@@ -67,6 +68,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onOpenNotifications,
   onOpenSettings,
+  onOpenProfile,
   onOpenBudgetSheet,
   onOpenLoansSheet,
   onSelectTransaction,
@@ -246,12 +248,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-6">
       {/* A. Welcome Header */}
       <header className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          className="flex items-center gap-3 min-w-0 text-left rounded-[18px] hover:opacity-90 active:scale-[0.99] transition-all"
+        >
           <div className="w-12 h-12 rounded-[18px] sky-white-gradient text-white font-bold text-base flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
             {profile?.avatarUrl ? (
               <img
                 src={profile.avatarUrl}
                 alt={profile.fullName}
+                referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -266,7 +273,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {profile?.fullName || 'শিক্ষার্থী'}
             </h1>
           </div>
-        </div>
+        </button>
 
         <div className="flex items-center gap-2 shrink-0">
           <button

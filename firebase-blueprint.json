@@ -32,7 +32,51 @@
         },
         "avatarUrl": {
           "type": "string",
-          "maxLength": 500
+          "maxLength": 5000
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "semester": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "shift": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "rollNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "registrationNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "session": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "guardianPhone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "bloodGroup": {
+          "type": "string",
+          "maxLength": 15
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 250
         },
         "createdAt": {
           "type": "string",
@@ -186,6 +230,10 @@
           "type": "string",
           "maxLength": 128
         },
+        "collegeReceiptSerial": {
+          "type": "string",
+          "maxLength": 64
+        },
         "status": {
           "type": "string",
           "enum": ["completed", "voided"],
@@ -273,6 +321,10 @@
         "description": {
           "type": "string",
           "maxLength": 400
+        },
+        "collegeReceiptSerial": {
+          "type": "string",
+          "maxLength": 64
         },
         "status": {
           "type": "string",
@@ -371,6 +423,10 @@
         "receiptFileUrl": {
           "type": "string",
           "maxLength": 1000
+        },
+        "collegeReceiptSerial": {
+          "type": "string",
+          "maxLength": 64
         },
         "generatedAt": {
           "type": "string",

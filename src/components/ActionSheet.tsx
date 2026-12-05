@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { X } from 'lucide-react';
+import { useDialpad } from './NumericDialpad';
 
 interface ActionSheetProps {
   isOpen: boolean;
@@ -23,6 +24,8 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
   maxWidthClass = 'max-w-xl',
   zIndexClass = 'z-50',
 }) => {
+  const dialpad = useDialpad();
+  const dialpadOpen = Boolean(dialpad?.isOpen);
   // Support Android Back Button (popstate) and Escape key
   useEffect(() => {
     if (!isOpen) return;
@@ -110,7 +113,13 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">{children}</div>
+            <div
+              className={`flex-1 overflow-y-auto px-5 py-4 space-y-4 transition-[padding] duration-200 ${
+                dialpadOpen ? 'pb-[310px]' : ''
+              }`}
+            >
+              {children}
+            </div>
 
             {/* Sticky Footer */}
             {footer && (

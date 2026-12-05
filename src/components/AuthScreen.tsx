@@ -18,6 +18,7 @@ import {
 import { auth } from '../lib/firebase';
 import { initializeNewStudentAccount } from '../services/firestoreService';
 import { normalizeBDPhone, phoneToInternalEmail } from '../utils/formatters';
+import { useDialpad, useDialpadField } from './NumericDialpad';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthScreenProps {
@@ -64,6 +65,37 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNotify }) => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [providerDisabled, setProviderDisabled] = useState(false);
+  const dialpad = useDialpad();
+
+  const phoneDial = useDialpadField({
+    id: 'auth-phone',
+    label: 'মোবাইল নম্বর',
+    value: phoneNumber,
+    mode: 'digits',
+    maxLength: 15,
+    fallbackInputMode: 'tel',
+    onChange: setPhoneNumber,
+  });
+
+  const passwordDial = useDialpadField({
+    id: 'auth-password',
+    label: mode === 'login' ? 'পাসওয়ার্ড' : 'নতুন পাসওয়ার্ড',
+    value: password,
+    mode: 'password',
+    masked: !showPassword,
+    maxLength: 128,
+    onChange: setPassword,
+  });
+
+  const confirmPasswordDial = useDialpadField({
+    id: 'auth-confirm-password',
+    label: 'পাসওয়ার্ড নিশ্চিত করুন',
+    value: confirmPassword,
+    mode: 'password',
+    masked: !showConfirmPassword,
+    maxLength: 128,
+    onChange: setConfirmPassword,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +166,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNotify }) => {
   };
 
   return (
-    <div className="min-h-screen pearl-canvas flex flex-col justify-between px-4 py-6 sm:px-6 lg:px-8">
+    <div
+      className={`min-h-screen pearl-canvas flex flex-col justify-between px-4 py-6 sm:px-6 lg:px-8 transition-[padding] duration-200 ${
+        dialpad?.isOpen ? 'pb-[310px]' : ''
+      }`}
+    >
       <div className="max-w-5xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Left Brand Showcase */}
         <div className="lg:col-span-5 flex flex-col items-center lg:items-start text-center lg:text-left space-y-5">
@@ -291,11 +327,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNotify }) => {
                   <Phone className="w-4 h-4 text-[#0284C7] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
-                    inputMode="tel"
                     required
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     placeholder="আপনার মোবাইল নম্বর দিন"
+                    {...phoneDial.inputProps}
                     className="w-full min-h-[48px] pl-10 pr-4 rounded-[18px] bg-white/75 border border-[#E2E8F0] text-sm text-[#0F172A] tabular-nums placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
                   />
                 </div>
@@ -331,10 +367,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNotify }) => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'login' ? 'আপনার পাসওয়ার্ড দিন' : 'নতুন পাসওয়ার্ড দিন'}
+                    {...passwordDial.inputProps}
                     className="w-full min-h-[48px] pl-10 pr-12 rounded-[18px] bg-white/75 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
                   />
                   <button
                     type="button"
+                    data-dialpad-keep="true"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
                     className="min-h-[44px] min-w-[44px] absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center text-[#0284C7]"
@@ -358,10 +396,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNotify }) => {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="পাসওয়ার্ড পুনরায় লিখুন"
+                      {...confirmPasswordDial.inputProps}
                       className="w-full min-h-[48px] pl-10 pr-12 rounded-[18px] bg-white/75 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
                     />
                     <button
                       type="button"
+                      data-dialpad-keep="true"
                       onClick={() => setShowConfirmPassword((prev) => !prev)}
                       aria-label={showConfirmPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
                       className="min-h-[44px] min-w-[44px] absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center text-[#0284C7]"

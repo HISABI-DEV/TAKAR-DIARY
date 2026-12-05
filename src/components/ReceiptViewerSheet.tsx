@@ -88,10 +88,14 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
     }
   };
 
+  const collegeSerial =
+    receipt.collegeReceiptSerial || transaction?.collegeReceiptSerial || '';
+
   const handleShare = async () => {
     const shareText = [
       `টাকার ডায়েরি — ${isIncome ? 'INCOME RECEIPT' : 'EXPENSE RECEIPT'}`,
       `রসিদ নম্বর: ${receipt.receiptNumber}`,
+      ...(collegeSerial ? [`কলেজ রসিদ সিরিয়াল: ${collegeSerial}`] : []),
       `TRANSACTION ID: ${receipt.transactionId}`,
       `পরিমাণ: ${formatBDT(receipt.amountMinor)}`,
       `ক্যাটাগরি: ${receipt.categoryName}`,
@@ -290,6 +294,15 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
               {receipt.receiptNumber}
             </span>
           </div>
+
+          {collegeSerial && (
+            <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
+              <span style={{ color: '#64748B' }}>কলেজ রসিদ সিরিয়াল</span>
+              <span className="font-extrabold tabular-nums text-right" style={{ color: '#0369A1' }}>
+                #{collegeSerial}
+              </span>
+            </div>
+          )}
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
             <span style={{ color: '#64748B' }}>TRANSACTION ID</span>

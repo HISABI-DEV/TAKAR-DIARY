@@ -29,6 +29,7 @@ import {
   toMinorUnits,
 } from '../utils/formatters';
 import { ActionSheet } from './ActionSheet';
+import { useDialpadField } from './NumericDialpad';
 
 interface BudgetManagerSheetProps {
   isOpen: boolean;
@@ -100,7 +101,16 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
 
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const [deletingBudget, setDeletingBudget] = useState<BudgetRecord | null>(null);
+  const [deletingBudgetInFlight, setDeletingBudgetInFlight] = useState(false);
   const [copyingPrev, setCopyingPrev] = useState(false);
+
+  const limitDial = useDialpadField({
+    id: 'budget-limit-amount',
+    label: 'সর্বোচ্চ বাজেট সীমা (৳)',
+    value: limitInput,
+    mode: 'decimal',
+    onChange: setLimitInput,
+  });
 
   const expenseCategoryNames = useMemo(() => {
     const names = new Set<string>();
@@ -233,13 +243,16 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletingBudget) return;
+    if (!deletingBudget || deletingBudgetInFlight) return;
+    setDeletingBudgetInFlight(true);
     try {
       await deleteBudgetRecord(deletingBudget);
       setDeletingBudget(null);
       onNotify('বাজেট মুছে ফেলা হয়েছে।', 'success');
     } catch {
       onNotify('বাজেট মুছে ফেলা যায়নি।', 'error');
+    } finally {
+      setDeletingBudgetInFlight(false);
     }
   };
 
@@ -657,11 +670,11 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
             </label>
             <input
               type="text"
-              inputMode="decimal"
               required
               value={limitInput}
               onChange={(e) => setLimitInput(e.target.value)}
               placeholder="যেমন: 5000"
+              {...limitDial.inputProps}
               className="w-full min-h-[50px] px-4 rounded-[18px] bg-white/85 border border-[#E2E8F0] text-lg font-bold tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
             />
           </div>
@@ -670,19 +683,23 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
             <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
               কত শতাংশ খরচ হলে সতর্ক সংকেত দেখাবে?
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div
+              onPointerDownCapture={(e) => e.stopPropagation()}
+              className="flex flex-col gap-1.5 max-h-[170px] overflow-y-auto snap-y p-2 rounded-[18px] bg-white/60 border border-[#E2E8F0] touch-pan-y"
+            >
               {THRESHOLD_OPTIONS.map((pct) => (
                 <button
                   key={pct}
                   type="button"
                   onClick={() => setThresholdPct(pct)}
-                  className={`min-h-[44px] rounded-[16px] border text-xs font-bold tabular-nums transition-all ${
+                  className={`snap-start shrink-0 w-full min-h-[44px] px-4 rounded-[14px] border text-xs font-bold tabular-nums flex items-center justify-between transition-all ${
                     thresholdPct === pct
                       ? 'sky-white-gradient text-white border-transparent shadow-sm'
                       : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
                   }`}
                 >
-                  {toBanglaDigits(pct)}%
+                  <span>{toBanglaDigits(pct)}% সতর্ক সীমা</span>
+                  {thresholdPct === pct && <Check className="w-4 h-4 shrink-0" />}
                 </button>
               ))}
             </div>
@@ -690,14 +707,18 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
         </form>
       </ActionSheet>
 
-      {/* Nested Sliding Sheet: Expense Category Picker */}
+      {/* Nested Sliding Sheet: Expense Category Picker (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={categoryPickerOpen}
         onClose={() => setCategoryPickerOpen(false)}
         title="খরচের খাত বেছে নিন"
+        subtitle="উপর-নিচে স্ক্রল করে খরচের খাত ট্যাপ করুন"
         zIndexClass="z-[70]"
       >
-        <div className="grid grid-cols-2 gap-2.5">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[54dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {expenseCategoryNames.map((name) => {
             const active = categoryName === name;
             return (
@@ -708,10 +729,10 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
                   setCategoryName(name);
                   setCategoryPickerOpen(false);
                 }}
-                className={`min-h-[48px] px-3 rounded-[18px] border text-xs font-bold flex items-center justify-between gap-2 transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[48px] px-4 rounded-[18px] border text-sm font-bold flex items-center justify-between gap-2 transition-all ${
                   active
                     ? 'sky-white-gradient text-white border-transparent shadow-sm'
-                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
                 }`}
               >
                 <span className="truncate">{name}</span>
@@ -725,24 +746,28 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
       {/* Nested Sliding Sheet: Delete Budget Confirmation */}
       <ActionSheet
         isOpen={!!deletingBudget}
-        onClose={() => setDeletingBudget(null)}
+        onClose={() => {
+          if (!deletingBudgetInFlight) setDeletingBudget(null);
+        }}
         title="বাজেট মুছে ফেলবেন?"
         zIndexClass="z-[70]"
         footer={
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
+              disabled={deletingBudgetInFlight}
               onClick={() => setDeletingBudget(null)}
-              className="min-h-[46px] rounded-[18px] bg-white/85 border border-[#E2E8F0] text-[#64748B] font-bold text-sm"
+              className="min-h-[46px] rounded-[18px] bg-white/85 border border-[#E2E8F0] text-[#64748B] font-bold text-sm disabled:opacity-60"
             >
               বাতিল
             </button>
             <button
               type="button"
+              disabled={deletingBudgetInFlight}
               onClick={() => void handleConfirmDelete()}
-              className="min-h-[46px] rounded-[18px] bg-[#F43F5E] text-white font-bold text-sm"
+              className="min-h-[46px] rounded-[18px] bg-[#F43F5E] text-white font-bold text-sm disabled:opacity-60"
             >
-              হ্যাঁ, মুছুন
+              {deletingBudgetInFlight ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছুন'}
             </button>
           </div>
         }

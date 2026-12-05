@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Calendar,
+  Check,
   Edit3,
   Filter,
   Search,
@@ -92,6 +93,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           tx.categoryName,
           tx.note,
           tx.receiptNumber,
+          tx.collegeReceiptSerial ?? '',
           tx.transactionId,
           tx.externalPaymentTxId,
           tx.paymentMethod,
@@ -161,6 +163,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       description: tx.description,
       externalPaymentTxId: tx.externalPaymentTxId,
       receiptFileUrl: tx.attachmentUrl,
+      collegeReceiptSerial: tx.collegeReceiptSerial ?? '',
       generatedAt: tx.createdAt,
     };
     onOpenReceipt(fallbackReceipt, tx);
@@ -232,7 +235,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="বিবরণ, ক্যাটাগরি, রসিদ নম্বর বা TRANSACTION ID খুঁজুন..."
+          placeholder="বিবরণ, ক্যাটাগরি, রসিদ নম্বর বা সিরিয়াল নম্বর খুঁজুন..."
           className="w-full min-h-[48px] pl-11 pr-10 rounded-[18px] glass-card text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
         />
         {(searchQuery || activeFilterCount > 0) && (
@@ -290,6 +293,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <p className="text-[11px] text-[#64748B] tabular-nums mt-0.5">
                     {tx.receiptNumber}
                   </p>
+                  {tx.collegeReceiptSerial && (
+                    <p className="text-[10px] font-bold text-[#0284C7] tabular-nums">
+                      সিরিয়াল: #{tx.collegeReceiptSerial}
+                    </p>
+                  )}
                 </div>
               </button>
             );
@@ -393,65 +401,75 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </div>
           </div>
 
-          {/* Payment Method */}
+          {/* Payment Method (Vertical Scrollable List) */}
           <div>
             <label className="block text-xs font-bold text-[#0F172A] mb-1.5">পেমেন্ট মাধ্যম</label>
-            <div className="flex flex-wrap gap-2">
+            <div
+              onPointerDownCapture={(e) => e.stopPropagation()}
+              className="flex flex-col gap-1.5 max-h-[190px] overflow-y-auto snap-y p-2 rounded-[18px] bg-white/60 border border-[#E2E8F0] touch-pan-y"
+            >
               <button
                 type="button"
                 onClick={() => setSelectedMethod('all')}
-                className={`min-h-[40px] px-3.5 rounded-[14px] text-xs font-bold border ${
+                className={`snap-start shrink-0 w-full min-h-[42px] px-3.5 rounded-[14px] text-xs font-bold border flex items-center justify-between gap-2 ${
                   selectedMethod === 'all'
                     ? 'sky-white-gradient text-white border-transparent'
-                    : 'bg-white/80 border-[#E2E8F0] text-[#0F172A]'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
                 }`}
               >
-                সব মাধ্যম
+                <span>সব মাধ্যম</span>
+                {selectedMethod === 'all' && <Check className="w-4 h-4 shrink-0" />}
               </button>
               {PAYMENT_METHODS.map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setSelectedMethod(m)}
-                  className={`min-h-[40px] px-3 rounded-[14px] text-xs font-bold border flex items-center gap-1.5 ${
+                  className={`snap-start shrink-0 w-full min-h-[44px] px-3.5 rounded-[14px] text-xs font-bold border flex items-center justify-between gap-2 ${
                     selectedMethod === m
-                      ? 'bg-[#E0F2FE]/80 border-[#38BDF8] text-[#0284C7]'
-                      : 'bg-white/80 border-[#E2E8F0] text-[#0F172A]'
+                      ? 'bg-[#E0F2FE]/85 border-[#38BDF8] text-[#0284C7]'
+                      : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
                   }`}
                 >
                   <PaymentMethodBadge method={m} size="sm" />
+                  {selectedMethod === m && <Check className="w-4 h-4 shrink-0 text-[#0284C7]" />}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Category */}
+          {/* Category (Vertical Scrollable List) */}
           <div>
             <label className="block text-xs font-bold text-[#0F172A] mb-1.5">ক্যাটাগরি</label>
-            <div className="flex flex-wrap gap-2">
+            <div
+              onPointerDownCapture={(e) => e.stopPropagation()}
+              className="flex flex-col gap-1.5 max-h-[200px] overflow-y-auto snap-y p-2 rounded-[18px] bg-white/60 border border-[#E2E8F0] touch-pan-y"
+            >
               <button
                 type="button"
                 onClick={() => setSelectedCategory('all')}
-                className={`min-h-[38px] px-3.5 rounded-[14px] text-xs font-bold border ${
+                className={`snap-start shrink-0 w-full min-h-[42px] px-3.5 rounded-[14px] text-xs font-bold border flex items-center justify-between gap-2 ${
                   selectedCategory === 'all'
                     ? 'sky-white-gradient text-white border-transparent'
-                    : 'bg-white/80 border-[#E2E8F0] text-[#0F172A]'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
                 }`}
               >
-                সব ক্যাটাগরি
+                <span>সব ক্যাটাগরি</span>
+                {selectedCategory === 'all' && <Check className="w-4 h-4 shrink-0" />}
               </button>
               {uniqueCategoryNames.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`min-h-[38px] px-3.5 rounded-[14px] text-xs font-bold border ${
+                  className={`snap-start shrink-0 w-full min-h-[42px] px-3.5 rounded-[14px] text-xs font-bold border flex items-center justify-between gap-2 ${
                     selectedCategory === cat
                       ? 'sky-white-gradient text-white border-transparent'
-                      : 'bg-white/80 border-[#E2E8F0] text-[#0F172A]'
+                      : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
                   }`}
                 >
-                  {cat}
+                  <span className="truncate">{cat}</span>
+                  {selectedCategory === cat && <Check className="w-4 h-4 shrink-0" />}
                 </button>
               ))}
             </div>
@@ -556,6 +574,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   {detailTx.receiptNumber}
                 </span>
               </div>
+              {detailTx.collegeReceiptSerial && (
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#64748B] shrink-0">কলেজ রসিদ সিরিয়াল</span>
+                  <span className="font-extrabold tabular-nums text-[#0369A1] text-right break-all min-w-0">
+                    #{detailTx.collegeReceiptSerial}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between items-center gap-3">
                 <span className="text-[#64748B] shrink-0">পেমেন্ট মাধ্যম</span>
                 <PaymentMethodBadge method={detailTx.paymentMethod} size="sm" />

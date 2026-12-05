@@ -30,13 +30,29 @@ service cloud.firestore {
     // Entity Validation Blueprints (Anti-Update-Gap)
     function isValidUser(data, userId) {
       return data.keys().hasAll(['userId', 'fullName', 'phoneNumber', 'institutionName', 'openingBalanceMinor', 'avatarUrl', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['userId', 'fullName', 'phoneNumber', 'institutionName', 'openingBalanceMinor', 'avatarUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'fullName', 'phoneNumber', 'institutionName', 'openingBalanceMinor', 'avatarUrl',
+          'department', 'semester', 'shift', 'rollNumber', 'registrationNumber', 'session',
+          'email', 'address', 'guardianPhone', 'bloodGroup', 'bio',
+          'createdAt', 'updatedAt'
+        ])
         && data.userId is string && data.userId == userId && data.userId == request.auth.uid
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
         && data.phoneNumber is string && data.phoneNumber.size() >= 11 && data.phoneNumber.size() <= 15 && data.phoneNumber.matches('^01[3-9][0-9]{8}$')
         && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 150
         && data.openingBalanceMinor is int && data.openingBalanceMinor >= 0 && data.openingBalanceMinor <= 10000000000
-        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && data.avatarUrl is string && data.avatarUrl.size() <= 5000
+        && (!('department' in data) || (data.department is string && data.department.size() <= 100))
+        && (!('semester' in data) || (data.semester is string && data.semester.size() <= 40))
+        && (!('shift' in data) || (data.shift is string && data.shift.size() <= 30))
+        && (!('rollNumber' in data) || (data.rollNumber is string && data.rollNumber.size() <= 40))
+        && (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 40))
+        && (!('session' in data) || (data.session is string && data.session.size() <= 30))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 250))
+        && (!('guardianPhone' in data) || (data.guardianPhone is string && data.guardianPhone.size() <= 20))
+        && (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 15))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 250))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -64,7 +80,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'transactionId', 'userId', 'transactionType', 'amountMinor', 'categoryId', 'categoryName',
           'paymentMethod', 'description', 'note', 'transactionDate', 'transactionTime', 'transactionTimestamp',
-          'receiptId', 'receiptNumber', 'externalPaymentTxId', 'attachmentUrl', 'collegeFeeId', 'status',
+          'receiptId', 'receiptNumber', 'externalPaymentTxId', 'attachmentUrl', 'collegeFeeId', 'collegeReceiptSerial', 'status',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.transactionId) && data.transactionId == txId
@@ -85,6 +101,7 @@ service cloud.firestore {
         && data.externalPaymentTxId is string && data.externalPaymentTxId.size() <= 100
         && data.attachmentUrl is string && data.attachmentUrl.size() <= 1000
         && data.collegeFeeId is string && data.collegeFeeId.size() <= 128
+        && (!('collegeReceiptSerial' in data) || (data.collegeReceiptSerial is string && data.collegeReceiptSerial.size() <= 64))
         && data.status is string && data.status.size() <= 20 && (data.status == 'completed' || data.status == 'voided')
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -99,7 +116,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'feeId', 'userId', 'feeName', 'feeCategory', 'semester',
           'totalAmountMinor', 'paidAmountMinor', 'remainingDueMinor',
-          'dueDate', 'description', 'status', 'createdAt', 'updatedAt'
+          'dueDate', 'description', 'collegeReceiptSerial', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.feeId) && data.feeId == feeId
         && data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid
@@ -111,6 +128,7 @@ service cloud.firestore {
         && data.remainingDueMinor is int && data.remainingDueMinor >= 0 && (data.paidAmountMinor + data.remainingDueMinor == data.totalAmountMinor)
         && data.dueDate is string && data.dueDate.size() == 10 && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && data.description is string && data.description.size() <= 400
+        && (!('collegeReceiptSerial' in data) || (data.collegeReceiptSerial is string && data.collegeReceiptSerial.size() <= 64))
         && data.status is string && data.status.size() <= 20 && data.status in ['unpaid', 'partial', 'paid']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -125,7 +143,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'receiptId', 'transactionId', 'userId', 'receiptNumber', 'receiptType',
           'amountMinor', 'categoryName', 'paymentMethod', 'transactionDate', 'transactionTime',
-          'description', 'externalPaymentTxId', 'receiptFileUrl', 'generatedAt'
+          'description', 'externalPaymentTxId', 'receiptFileUrl', 'collegeReceiptSerial', 'generatedAt'
         ])
         && isValidId(data.receiptId) && data.receiptId == receiptId
         && isValidId(data.transactionId)
@@ -140,6 +158,7 @@ service cloud.firestore {
         && data.description is string && data.description.size() <= 300
         && data.externalPaymentTxId is string && data.externalPaymentTxId.size() <= 100
         && data.receiptFileUrl is string && data.receiptFileUrl.size() <= 1000
+        && (!('collegeReceiptSerial' in data) || (data.collegeReceiptSerial is string && data.collegeReceiptSerial.size() <= 64))
         && data.generatedAt is timestamp;
     }
 
@@ -242,8 +261,13 @@ service cloud.firestore {
         && incoming().phoneNumber == existing().phoneNumber
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'institutionName', 'openingBalanceMinor', 'avatarUrl', 'updatedAt']);
-      allow delete: if isValidId(userId) && isOwner(userId) && resource != null;
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'institutionName', 'openingBalanceMinor', 'avatarUrl',
+          'department', 'semester', 'shift', 'rollNumber', 'registrationNumber', 'session',
+          'email', 'address', 'guardianPhone', 'bloodGroup', 'bio',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId) && (resource == null || existing().userId == request.auth.uid);
 
       match /settings/{settingId} {
         allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
@@ -257,7 +281,7 @@ service cloud.firestore {
           && incoming().userId == existing().userId
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'openingBalanceMinor', 'notificationsEnabled', 'dueReminderDays', 'pinLockEnabled', 'pinHash', 'updatedAt']);
-        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId) && resource != null;
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId) && (resource == null || existing().userId == request.auth.uid);
       }
     }
 
@@ -284,9 +308,9 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'transactionType', 'amountMinor', 'categoryId', 'categoryName',
           'paymentMethod', 'description', 'note', 'transactionDate', 'transactionTime',
-          'transactionTimestamp', 'externalPaymentTxId', 'attachmentUrl', 'status', 'updatedAt'
+          'transactionTimestamp', 'externalPaymentTxId', 'attachmentUrl', 'collegeReceiptSerial', 'status', 'updatedAt'
         ]);
-      allow delete: if isValidId(transactionId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow delete: if isValidId(transactionId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
     }
 
     // College Fees (Strict owner isolation + partial payment math invariant)
@@ -307,12 +331,12 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           // Action 1: Record partial/full payment or reversal
-          (incoming().diff(existing()).affectedKeys().hasOnly(['paidAmountMinor', 'remainingDueMinor', 'status', 'updatedAt']))
+          (incoming().diff(existing()).affectedKeys().hasOnly(['paidAmountMinor', 'remainingDueMinor', 'status', 'collegeReceiptSerial', 'updatedAt']))
           ||
           // Action 2: Edit fee details
-          (incoming().diff(existing()).affectedKeys().hasOnly(['feeName', 'feeCategory', 'semester', 'totalAmountMinor', 'remainingDueMinor', 'dueDate', 'description', 'status', 'updatedAt']))
+          (incoming().diff(existing()).affectedKeys().hasOnly(['feeName', 'feeCategory', 'semester', 'totalAmountMinor', 'remainingDueMinor', 'dueDate', 'description', 'collegeReceiptSerial', 'status', 'updatedAt']))
         );
-      allow delete: if isValidId(feeId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow delete: if isValidId(feeId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
     }
 
     // Receipts (Strict 1:1 with Transaction, immutable once generated)
@@ -334,9 +358,9 @@ service cloud.firestore {
         && incoming().generatedAt == existing().generatedAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'receiptType', 'amountMinor', 'categoryName', 'paymentMethod',
-          'transactionDate', 'transactionTime', 'description', 'externalPaymentTxId', 'receiptFileUrl'
+          'transactionDate', 'transactionTime', 'description', 'externalPaymentTxId', 'receiptFileUrl', 'collegeReceiptSerial'
         ]);
-      allow delete: if isValidId(receiptId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow delete: if isValidId(receiptId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
     }
 
     // Categories (User-owned income & expense categories)
@@ -354,7 +378,7 @@ service cloud.firestore {
         && incoming().categoryId == existing().categoryId
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['categoryName', 'icon', 'status']);
-      allow delete: if isValidId(categoryId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow delete: if isValidId(categoryId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
     }
 
     // Monthly Budgets (Strict owner isolation)
@@ -376,7 +400,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['categoryName', 'limitMinor', 'alertThresholdPct', 'updatedAt']);
-      allow delete: if isValidId(budgetId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow delete: if isValidId(budgetId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
     }
 
     // Loans & Receivables (Strict owner isolation + balance invariant)
@@ -402,7 +426,7 @@ service cloud.firestore {
           ||
           (incoming().diff(existing()).affectedKeys().hasOnly(['personName', 'personPhone', 'totalAmountMinor', 'remainingAmountMinor', 'dueDate', 'note', 'status', 'updatedAt']))
         );
-      allow delete: if isValidId(loanId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow delete: if isValidId(loanId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
     }
 
     // Audit Logs (Append-only history for important changes)

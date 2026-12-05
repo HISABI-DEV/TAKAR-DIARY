@@ -3,10 +3,12 @@ import {
   Calendar,
   Check,
   ChevronRight,
+  Hash,
   Paperclip,
   Plus,
 } from 'lucide-react';
 import {
+  COLLEGE_FEE_CATEGORIES,
   PAYMENT_METHODS,
   type CategoryRecord,
   type PaymentMethod,
@@ -29,6 +31,7 @@ import {
 } from '../utils/formatters';
 import { ActionSheet } from './ActionSheet';
 import { CalendarActionSheet } from './CalendarActionSheet';
+import { useDialpadField } from './NumericDialpad';
 import { PaymentMethodBadge } from './PaymentMethodBadge';
 
 interface TransactionFormSheetProps {
@@ -55,6 +58,7 @@ interface TransactionFormSheetProps {
       externalPaymentTxId: string;
       attachmentUrl: string;
       collegeFeeId: string;
+      collegeReceiptSerial?: string;
     };
   }) => void;
   onSuccess: (message: string, receiptId?: string) => void;
@@ -81,10 +85,28 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
   const [description, setDescription] = useState('');
   const [note, setNote] = useState('');
   const [externalPaymentTxId, setExternalPaymentTxId] = useState('');
+  const [collegeReceiptSerial, setCollegeReceiptSerial] = useState('');
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const amountDial = useDialpadField({
+    id: 'tx-form-amount',
+    label: txType === 'income' ? 'আয়ের পরিমাণ (৳)' : 'ব্যয়ের পরিমাণ (৳)',
+    value: amountInput,
+    mode: 'decimal',
+    onChange: setAmountInput,
+  });
+
+  const serialDial = useDialpadField({
+    id: 'tx-form-college-serial',
+    label: 'কলেজ রসিদ সিরিয়াল নম্বর',
+    value: collegeReceiptSerial,
+    mode: 'alphanumeric',
+    maxLength: 64,
+    onChange: setCollegeReceiptSerial,
+  });
 
   // Nested Sliding Action Sheets
   const [showCategorySheet, setShowCategorySheet] = useState(false);
@@ -116,6 +138,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
       setDescription(editingTx.description);
       setNote(editingTx.note);
       setExternalPaymentTxId(editingTx.externalPaymentTxId);
+      setCollegeReceiptSerial(editingTx.collegeReceiptSerial ?? '');
       setAttachmentPreview(editingTx.attachmentUrl);
       setAttachmentFile(null);
     } else {
@@ -128,6 +151,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
       setDescription('');
       setNote('');
       setExternalPaymentTxId('');
+      setCollegeReceiptSerial('');
       setAttachmentPreview('');
       setAttachmentFile(null);
 
@@ -226,6 +250,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
             externalPaymentTxId,
             attachmentUrl: '',
             collegeFeeId: '',
+            collegeReceiptSerial: collegeReceiptSerial.trim(),
           },
         });
         onClose();
@@ -255,6 +280,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
           transactionTime: txTime,
           externalPaymentTxId,
           attachmentUrl: finalAttachmentUrl,
+          collegeReceiptSerial: collegeReceiptSerial.trim(),
         });
         onClose();
         onSuccess('লেনদেন সফলভাবে হালনাগাদ হয়েছে।', editingTx.receiptId);
@@ -272,6 +298,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
           transactionTime: txTime,
           externalPaymentTxId,
           attachmentUrl: finalAttachmentUrl,
+          collegeReceiptSerial: collegeReceiptSerial.trim(),
         });
         onClose();
         onSuccess(
@@ -289,6 +316,11 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
   };
 
   const isMfs = paymentMethod === 'বিকাশ' || paymentMethod === 'নগদ' || paymentMethod === 'রকেট';
+  const isCollegeFeeRelated =
+    Boolean(editingTx?.collegeFeeId) ||
+    Boolean(editingTx?.collegeReceiptSerial) ||
+    selectedCategoryName === 'কলেজ ফি' ||
+    (COLLEGE_FEE_CATEGORIES as readonly string[]).includes(selectedCategoryName);
 
   return (
     <>
@@ -371,11 +403,11 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
               <span className="text-2xl font-bold text-[#0284C7]">৳</span>
               <input
                 type="text"
-                inputMode="decimal"
                 required
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
                 placeholder="টাকার পরিমাণ লিখুন"
+                {...amountDial.inputProps}
                 className="w-full bg-transparent text-3xl font-bold text-[#0F172A] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
               />
             </div>
@@ -459,6 +491,27 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
             </div>
           )}
 
+          {/* Optional College Receipt Serial */}
+          {isCollegeFeeRelated && (
+            <div>
+              <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
+                কলেজ রসিদ সিরিয়াল নম্বর (ঐচ্ছিক)
+              </label>
+              <div className="relative">
+                <Hash className="w-4 h-4 text-[#0284C7] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  maxLength={64}
+                  value={collegeReceiptSerial}
+                  onChange={(e) => setCollegeReceiptSerial(e.target.value)}
+                  placeholder="যেমন: CF-2026-0145"
+                  {...serialDial.inputProps}
+                  className="w-full min-h-[48px] pl-10 pr-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Description */}
           <div>
             <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
@@ -519,14 +572,18 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
         </form>
       </ActionSheet>
 
-      {/* Nested Category Selection Sheet */}
+      {/* Nested Category Selection Sheet (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={showCategorySheet}
         onClose={() => setShowCategorySheet(false)}
         title={txType === 'income' ? 'আয়ের উৎস নির্বাচন' : 'খরচের ক্যাটাগরি নির্বাচন'}
+        subtitle="উপর-নিচে স্ক্রল করে ক্যাটাগরি বেছে নিন"
         zIndexClass="z-[60]"
       >
-        <div className="grid grid-cols-2 gap-2.5">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[46dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {filteredCategories.map((cat) => {
             const active = cat.categoryName === selectedCategoryName;
             return (
@@ -538,10 +595,10 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
                   setSelectedCategoryName(cat.categoryName);
                   setShowCategorySheet(false);
                 }}
-                className={`min-h-[48px] px-3.5 py-2.5 rounded-[18px] border text-left text-sm font-semibold flex items-center justify-between gap-2 transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[48px] px-4 py-2.5 rounded-[18px] border text-left text-sm font-semibold flex items-center justify-between gap-2 transition-all ${
                   active
                     ? 'sky-white-gradient text-white border-transparent shadow-sm'
-                    : 'bg-white/80 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
                 }`}
               >
                 <span className="truncate">{cat.categoryName}</span>
@@ -576,14 +633,18 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
         </div>
       </ActionSheet>
 
-      {/* Nested Payment Method Sheet */}
+      {/* Nested Payment Method Sheet (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={showPaymentSheet}
         onClose={() => setShowPaymentSheet(false)}
         title="পেমেন্ট মাধ্যম নির্বাচন করুন"
+        subtitle="উপর-নিচে স্ক্রল করে পেমেন্ট মাধ্যম ট্যাপ করুন"
         zIndexClass="z-[60]"
       >
-        <div className="space-y-2.5">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[54dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {PAYMENT_METHODS.map((method) => {
             const active = method === paymentMethod;
             return (
@@ -594,15 +655,15 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
                   setPaymentMethod(method);
                   setShowPaymentSheet(false);
                 }}
-                className={`w-full min-h-[54px] px-4 rounded-[18px] border flex items-center justify-between gap-3 transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[54px] px-4 rounded-[18px] border flex items-center justify-between gap-3 transition-all ${
                   active
-                    ? 'bg-[#E0F2FE]/80 border-[#38BDF8]/80 shadow-xs'
-                    : 'bg-white/80 border-[#E2E8F0] hover:border-[#38BDF8]/70'
+                    ? 'bg-[#E0F2FE]/85 border-[#38BDF8]/80 shadow-xs'
+                    : 'bg-white/85 border-[#E2E8F0] hover:border-[#38BDF8]/70'
                 }`}
               >
                 <PaymentMethodBadge method={method} size="md" />
                 {active && (
-                  <span className="w-6 h-6 rounded-full sky-white-gradient text-white flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full sky-white-gradient text-white flex items-center justify-center shrink-0">
                     <Check className="w-3.5 h-3.5" />
                   </span>
                 )}
@@ -685,6 +746,14 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
               {formatBanglaDate(txDate)} · {formatBanglaTime(txTime)}
             </span>
           </div>
+          {collegeReceiptSerial.trim() && (
+            <div className="flex justify-between">
+              <span className="text-[#64748B]">কলেজ রসিদ সিরিয়াল</span>
+              <span className="font-bold text-[#0284C7] tabular-nums">
+                #{collegeReceiptSerial.trim()}
+              </span>
+            </div>
+          )}
         </div>
       </ActionSheet>
     </>

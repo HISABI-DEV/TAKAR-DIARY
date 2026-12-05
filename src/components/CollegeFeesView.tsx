@@ -4,8 +4,11 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Hash,
   Plus,
+  Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   COLLEGE_FEE_CATEGORIES,
@@ -30,6 +33,7 @@ import {
 } from '../utils/formatters';
 import { ActionSheet } from './ActionSheet';
 import { CalendarActionSheet } from './CalendarActionSheet';
+import { useDialpadField } from './NumericDialpad';
 import { PaymentMethodBadge } from './PaymentMethodBadge';
 
 interface CollegeFeesViewProps {
@@ -53,6 +57,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
   const [selectedFee, setSelectedFee] = useState<CollegeFeeRecord | null>(null);
   const [payTargetFee, setPayTargetFee] = useState<CollegeFeeRecord | null>(null);
   const [deleteTargetFee, setDeleteTargetFee] = useState<CollegeFeeRecord | null>(null);
+  const [deletingFee, setDeletingFee] = useState(false);
+  const [feeSearchQuery, setFeeSearchQuery] = useState('');
 
   // Add Fee Form State
   const [feeCategory, setFeeCategory] = useState<string>(COLLEGE_FEE_CATEGORIES[1]);
@@ -61,10 +67,15 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
   const [totalAmountInput, setTotalAmountInput] = useState('');
   const [initialPaidInput, setInitialPaidInput] = useState('');
   const [dueDate, setDueDate] = useState(() => getDhakaNow().date);
+  const [initialPayDate, setInitialPayDate] = useState(() => getDhakaNow().date);
+  const [initialPayTime, setInitialPayTime] = useState(() => getDhakaNow().time);
+  const [hasPickedInitialPayDate, setHasPickedInitialPayDate] = useState(false);
   const [description, setDescription] = useState('');
   const [addMethod, setAddMethod] = useState<PaymentMethod>('নগদ টাকা');
   const [addExtTxId, setAddExtTxId] = useState('');
+  const [addCollegeSerial, setAddCollegeSerial] = useState('');
   const [showAddCalendar, setShowAddCalendar] = useState(false);
+  const [showInitialPayCalendar, setShowInitialPayCalendar] = useState(false);
   const [showSemesterSheet, setShowSemesterSheet] = useState(false);
   const [savingAdd, setSavingAdd] = useState(false);
 
@@ -74,10 +85,59 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
   const [payDate, setPayDate] = useState(() => getDhakaNow().date);
   const [payTime, setPayTime] = useState(() => getDhakaNow().time);
   const [payExtTxId, setPayExtTxId] = useState('');
+  const [payCollegeSerial, setPayCollegeSerial] = useState('');
   const [payNote, setPayNote] = useState('');
   const [showPayCalendar, setShowPayCalendar] = useState(false);
   const [showPayConfirm, setShowPayConfirm] = useState(false);
   const [savingPay, setSavingPay] = useState(false);
+
+  // Custom Dialpad Bindings
+  const totalAmountDial = useDialpadField({
+    id: 'college-total-amount',
+    label: 'মোট নির্ধারিত টাকা (৳)',
+    value: totalAmountInput,
+    onChange: setTotalAmountInput,
+    mode: 'decimal',
+    fallbackInputMode: 'decimal',
+  });
+
+  const initialPaidDial = useDialpadField({
+    id: 'college-initial-paid',
+    label: 'ইতিমধ্যে পরিশোধিত (৳)',
+    value: initialPaidInput,
+    onChange: setInitialPaidInput,
+    mode: 'decimal',
+    fallbackInputMode: 'decimal',
+  });
+
+  const addSerialDial = useDialpadField({
+    id: 'college-add-serial',
+    label: 'কলেজ রসিদ সিরিয়াল',
+    value: addCollegeSerial,
+    onChange: setAddCollegeSerial,
+    mode: 'alphanumeric',
+    maxLength: 64,
+    fallbackInputMode: 'text',
+  });
+
+  const payAmountDial = useDialpadField({
+    id: 'college-pay-amount',
+    label: 'পরিশোধের পরিমাণ (৳)',
+    value: payAmountInput,
+    onChange: setPayAmountInput,
+    mode: 'decimal',
+    fallbackInputMode: 'decimal',
+  });
+
+  const paySerialDial = useDialpadField({
+    id: 'college-pay-serial',
+    label: 'কলেজ রসিদ সিরিয়াল',
+    value: payCollegeSerial,
+    onChange: setPayCollegeSerial,
+    mode: 'alphanumeric',
+    maxLength: 64,
+    fallbackInputMode: 'text',
+  });
 
   const summary = useMemo(() => {
     let total = 0;
@@ -95,6 +155,46 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
     return { total, paid, due, nextDueDate };
   }, [collegeFees]);
 
+  const serialsByFeeId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const fee of collegeFees) {
+      const list: string[] = [];
+      if (fee.collegeReceiptSerial) list.push(fee.collegeReceiptSerial);
+      for (const tx of transactions) {
+        if (tx.collegeFeeId === fee.feeId && tx.collegeReceiptSerial) {
+          if (!list.includes(tx.collegeReceiptSerial)) {
+            list.push(tx.collegeReceiptSerial);
+          }
+        }
+      }
+      map.set(fee.feeId, list);
+    }
+    return map;
+  }, [collegeFees, transactions]);
+
+  const filteredFees = useMemo(() => {
+    const q = feeSearchQuery.trim().toLowerCase();
+    if (!q) return collegeFees;
+    return collegeFees.filter((fee) => {
+      const feeSerials = serialsByFeeId.get(fee.feeId) ?? [];
+      const linkedTxTokens = transactions
+        .filter((t) => t.collegeFeeId === fee.feeId)
+        .flatMap((t) => [t.receiptNumber, t.collegeReceiptSerial ?? '', t.externalPaymentTxId]);
+      const hay = [
+        fee.feeName,
+        fee.feeCategory,
+        fee.semester,
+        fee.description,
+        fee.collegeReceiptSerial ?? '',
+        ...feeSerials,
+        ...linkedTxTokens,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [collegeFees, feeSearchQuery, serialsByFeeId, transactions]);
+
   const linkedTransactions = useMemo(() => {
     if (!selectedFee) return [];
     return transactions.filter((t) => t.collegeFeeId === selectedFee.feeId);
@@ -108,9 +208,13 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
     setTotalAmountInput('');
     setInitialPaidInput('');
     setDueDate(now.date);
+    setInitialPayDate(now.date);
+    setInitialPayTime(now.time);
+    setHasPickedInitialPayDate(false);
     setDescription('');
     setAddMethod('নগদ টাকা');
     setAddExtTxId('');
+    setAddCollegeSerial('');
     setShowAddSheet(true);
   };
 
@@ -130,6 +234,10 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
     setSavingAdd(true);
     try {
       const now = getDhakaNow();
+      const effectiveTxDate =
+        !hasPickedInitialPayDate && paidMinor === totalMinor && dueDate !== now.date
+          ? dueDate
+          : initialPayDate;
       await createCollegeFee({
         userId,
         feeName: feeName.trim() || feeCategory,
@@ -140,9 +248,10 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         dueDate,
         description,
         paymentMethod: addMethod,
-        transactionDate: now.date,
-        transactionTime: now.time,
+        transactionDate: effectiveTxDate,
+        transactionTime: initialPayTime,
         externalPaymentTxId: addExtTxId,
+        collegeReceiptSerial: addCollegeSerial,
       });
       setShowAddSheet(false);
       onNotify('কলেজ ফি সফলভাবে যুক্ত হয়েছে!', 'success');
@@ -161,6 +270,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
     setPayDate(now.date);
     setPayTime(now.time);
     setPayExtTxId('');
+    setPayCollegeSerial('');
     setPayNote('');
   };
 
@@ -182,6 +292,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         transactionDate: payDate,
         transactionTime: payTime,
         externalPaymentTxId: payExtTxId,
+        collegeReceiptSerial: payCollegeSerial,
         note: payNote,
       });
       setPayTargetFee(null);
@@ -195,7 +306,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
   };
 
   const handleDeleteFee = async () => {
-    if (!deleteTargetFee) return;
+    if (!deleteTargetFee || deletingFee) return;
+    setDeletingFee(true);
     try {
       await deleteCollegeFee(deleteTargetFee);
       setDeleteTargetFee(null);
@@ -203,6 +315,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
       onNotify('কলেজ ফি তালিকা থেকে মুছে ফেলা হয়েছে।', 'success');
     } catch {
       onNotify('মুছে ফেলা যায়নি।', 'error');
+    } finally {
+      setDeletingFee(false);
     }
   };
 
@@ -269,6 +383,30 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         </div>
       </div>
 
+      {/* Search by Fee Name or College Receipt Serial */}
+      {collegeFees.length > 0 && (
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#0284C7] absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={feeSearchQuery}
+            onChange={(e) => setFeeSearchQuery(e.target.value)}
+            placeholder="ফি-এর নাম, রসিদ নম্বর বা কলেজ সিরিয়াল নম্বর দিয়ে খুঁজুন..."
+            className="w-full min-h-[48px] pl-11 pr-10 rounded-[18px] glass-card text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
+          />
+          {feeSearchQuery && (
+            <button
+              type="button"
+              onClick={() => setFeeSearchQuery('')}
+              aria-label="সার্চ মুছুন"
+              className="min-h-[40px] min-w-[40px] absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-[#0284C7]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Fee Cards List */}
       {collegeFees.length === 0 ? (
         <div className="glass-card rounded-[24px] p-10 text-center space-y-3">
@@ -284,9 +422,18 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
             ভর্তি ফি, সেমিস্টার ফি, ফরম ফিলআপ বা পরীক্ষার ফি যোগ করে কিস্তিতে পরিশোধ ও বকেয়ার হিসাব রাখুন।
           </p>
         </div>
+      ) : filteredFees.length === 0 ? (
+        <div className="glass-card rounded-[24px] p-8 text-center space-y-2">
+          <p className="text-sm font-bold text-[#0F172A]">
+            &ldquo;{feeSearchQuery}&rdquo; দিয়ে কোনো কলেজ ফি বা রসিদ সিরিয়াল মেলেনি
+          </p>
+          <p className="text-xs text-[#64748B]">
+            অন্য সিরিয়াল নম্বর বা ফি-এর নাম লিখে আবার চেষ্টা করুন।
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {collegeFees.map((fee) => {
+          {filteredFees.map((fee) => {
             const pct = Math.min(
               100,
               Math.round((fee.paidAmountMinor / Math.max(1, fee.totalAmountMinor)) * 100)
@@ -303,6 +450,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                 : fee.status === 'partial'
                 ? 'text-[#0284C7]'
                 : 'text-[#F43F5E]';
+            const feeSerials = serialsByFeeId.get(fee.feeId) ?? [];
 
             return (
               <div
@@ -348,6 +496,12 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                     <span>মোট: {formatBDT(fee.totalAmountMinor)}</span>
                     <span>শেষ তারিখ: {formatBanglaDate(fee.dueDate)}</span>
                   </div>
+
+                  {feeSerials.length > 0 && (
+                    <p className="text-[11px] font-bold text-[#0284C7] tabular-nums truncate">
+                      রসিদ সিরিয়াল: {feeSerials.map((s) => `#${s}`).join(', ')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-2.5 pt-1">
@@ -396,19 +550,23 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         <form id="add-college-fee-form" onSubmit={(e) => void handleCreateFee(e)} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-[#0F172A] mb-1.5">ফি-এর ধরন</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              onPointerDownCapture={(e) => e.stopPropagation()}
+              className="flex flex-col gap-1.5 max-h-[190px] overflow-y-auto snap-y p-2 rounded-[18px] bg-white/60 border border-[#E2E8F0] touch-pan-y"
+            >
               {COLLEGE_FEE_CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setFeeCategory(cat)}
-                  className={`min-h-[42px] px-3 rounded-[14px] text-xs font-bold border text-left transition-all ${
+                  className={`snap-start shrink-0 w-full min-h-[44px] px-3.5 rounded-[14px] text-xs font-bold border flex items-center justify-between gap-2 text-left transition-all ${
                     feeCategory === cat
-                      ? 'sky-white-gradient text-white border-transparent'
-                      : 'bg-white/80 border-[#E2E8F0] text-[#0F172A]'
+                      ? 'sky-white-gradient text-white border-transparent shadow-xs'
+                      : 'bg-white/85 border-[#E2E8F0] text-[#0F172A]'
                   }`}
                 >
-                  {cat}
+                  <span className="truncate">{cat}</span>
+                  {feeCategory === cat && <Check className="w-4 h-4 shrink-0" />}
                 </button>
               ))}
             </div>
@@ -445,8 +603,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                 মোট নির্ধারিত টাকা (৳)
               </label>
               <input
+                {...totalAmountDial.inputProps}
                 type="text"
-                inputMode="decimal"
                 required
                 value={totalAmountInput}
                 onChange={(e) => setTotalAmountInput(e.target.value)}
@@ -459,8 +617,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                 ইতিমধ্যে পরিশোধিত (৳)
               </label>
               <input
+                {...initialPaidDial.inputProps}
                 type="text"
-                inputMode="decimal"
                 value={initialPaidInput}
                 onChange={(e) => setInitialPaidInput(e.target.value)}
                 placeholder="পরিশোধিত টাকা লিখুন"
@@ -469,24 +627,68 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
             </div>
           </div>
 
+          <div>
+            <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
+              কলেজ রসিদ / মেইন সিটের সিরিয়াল নম্বর (ঐচ্ছিক)
+            </label>
+            <div className="relative">
+              <Hash className="w-4 h-4 text-[#0284C7] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                {...addSerialDial.inputProps}
+                type="text"
+                maxLength={64}
+                value={addCollegeSerial}
+                onChange={(e) => setAddCollegeSerial(e.target.value)}
+                placeholder="কলেজের মূল সিট বা রসিদের সিরিয়াল নম্বর লিখুন"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm font-bold tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
+              />
+            </div>
+          </div>
+
           {toMinorUnits(initialPaidInput) > 0 && (
-            <div className="glass-soft rounded-[20px] p-3.5 space-y-2.5">
-              <p className="text-xs font-bold text-[#0284C7]">প্রাথমিক পরিশোধের পেমেন্ট মাধ্যম</p>
-              <div className="flex flex-wrap gap-2">
-                {PAYMENT_METHODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setAddMethod(m)}
-                    className={`min-h-[38px] px-2.5 rounded-[14px] border text-xs font-semibold flex items-center gap-1.5 ${
-                      addMethod === m
-                        ? 'bg-[#E0F2FE]/80 border-[#38BDF8] shadow-xs'
-                        : 'bg-white/75 border-[#E2E8F0]'
-                    }`}
-                  >
-                    <PaymentMethodBadge method={m} size="sm" />
-                  </button>
-                ))}
+            <div className="glass-soft rounded-[20px] p-3.5 space-y-3">
+
+              <div>
+                <p className="text-xs font-bold text-[#0284C7] mb-1.5">
+                  প্রাথমিক পরিশোধের তারিখ ও সময় (রশিদে যুক্ত হবে)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowInitialPayCalendar(true)}
+                  className="w-full min-h-[44px] px-3.5 rounded-[14px] bg-white/85 border border-[#E2E8F0] hover:border-[#38BDF8]/70 flex items-center justify-between text-xs font-semibold text-[#0F172A] transition-colors"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" />
+                    <span className="truncate">
+                      {formatBanglaDate(initialPayDate)} · {formatBanglaTime(initialPayTime)}
+                    </span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#0284C7] shrink-0" />
+                </button>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-[#0284C7] mb-1.5">প্রাথমিক পরিশোধের পেমেন্ট মাধ্যম</p>
+                <div
+                  onPointerDownCapture={(e) => e.stopPropagation()}
+                  className="flex flex-col gap-1.5 max-h-[185px] overflow-y-auto snap-y p-2 rounded-[18px] bg-white/60 border border-[#E2E8F0] touch-pan-y"
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setAddMethod(m)}
+                      className={`snap-start shrink-0 w-full min-h-[44px] px-3.5 rounded-[14px] border text-xs font-semibold flex items-center justify-between gap-2 ${
+                        addMethod === m
+                          ? 'bg-[#E0F2FE]/85 border-[#38BDF8] shadow-xs'
+                          : 'bg-white/85 border-[#E2E8F0]'
+                      }`}
+                    >
+                      <PaymentMethodBadge method={m} size="sm" />
+                      {addMethod === m && <Check className="w-4 h-4 text-[#0284C7] shrink-0" />}
+                    </button>
+                  ))}
+                </div>
               </div>
               {(addMethod === 'বিকাশ' || addMethod === 'নগদ' || addMethod === 'রকেট') && (
                 <input
@@ -538,17 +740,44 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         selectedTime="12:00"
         includeTime={false}
         title="ফি পরিশোধের শেষ তারিখ"
-        onConfirm={(d) => setDueDate(d)}
+        zIndexClass="z-[70]"
+        onConfirm={(d) => {
+          setDueDate(d);
+          const totalMinor = toMinorUnits(totalAmountInput);
+          const paidMinor = initialPaidInput.trim() ? toMinorUnits(initialPaidInput) : 0;
+          if (!hasPickedInitialPayDate && totalMinor > 0 && paidMinor >= totalMinor) {
+            setInitialPayDate(d);
+          }
+        }}
       />
 
-      {/* Semester Selection Sliding Action Sheet */}
+      <CalendarActionSheet
+        isOpen={showInitialPayCalendar}
+        onClose={() => setShowInitialPayCalendar(false)}
+        selectedDate={initialPayDate}
+        selectedTime={initialPayTime}
+        includeTime={true}
+        title="প্রাথমিক পরিশোধের তারিখ ও সময়"
+        zIndexClass="z-[70]"
+        onConfirm={(d, t) => {
+          setInitialPayDate(d);
+          setInitialPayTime(t);
+          setHasPickedInitialPayDate(true);
+        }}
+      />
+
+      {/* Semester Selection Sliding Action Sheet (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={showSemesterSheet}
         onClose={() => setShowSemesterSheet(false)}
         title="সেমিস্টার নির্বাচন করুন"
+        subtitle="উপর-নিচে স্ক্রল করে সেমিস্টার বেছে নিন"
         zIndexClass="z-[70]"
       >
-        <div className="grid grid-cols-2 gap-2.5">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[54dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {[
             '১ম সেমিস্টার',
             '২য় সেমিস্টার',
@@ -568,10 +797,10 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                   setSemester(s);
                   setShowSemesterSheet(false);
                 }}
-                className={`min-h-[48px] px-3.5 rounded-[18px] border text-sm font-bold flex items-center justify-between gap-2 transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[48px] px-4 rounded-[18px] border text-sm font-bold flex items-center justify-between gap-2 transition-all ${
                   active
                     ? 'sky-white-gradient text-white border-transparent shadow-sm'
-                    : 'bg-white/80 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
+                    : 'bg-white/85 border-[#E2E8F0] text-[#0F172A] hover:border-[#38BDF8]/70'
                 }`}
               >
                 <span>{s}</span>
@@ -613,8 +842,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
               <div className="flex items-center gap-2">
                 <span className="text-2xl font-bold text-[#0284C7]">৳</span>
                 <input
+                  {...payAmountDial.inputProps}
                   type="text"
-                  inputMode="decimal"
                   value={payAmountInput}
                   onChange={(e) => setPayAmountInput(e.target.value)}
                   className="w-full bg-transparent text-3xl font-bold text-[#0F172A] tabular-nums focus:outline-none"
@@ -623,20 +852,45 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
             </div>
 
             <div>
+              <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
+                কলেজ রসিদ সিরিয়াল নম্বর (ঐচ্ছিক)
+              </label>
+              <div className="relative">
+                <Hash className="w-4 h-4 text-[#0284C7] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  {...paySerialDial.inputProps}
+                  type="text"
+                  maxLength={64}
+                  value={payCollegeSerial}
+                  onChange={(e) => setPayCollegeSerial(e.target.value)}
+                  placeholder="কলেজ থেকে পাওয়া রসিদের সিরিয়াল নম্বর"
+                  className="w-full min-h-[46px] pl-10 pr-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm font-bold tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
+                />
+              </div>
+              <p className="text-[11px] text-[#64748B] mt-1">
+                কাগজের রসিদের সিরিয়াল নম্বর দিলে পরে সহজেই মিলিয়ে খুঁজতে পারবেন
+              </p>
+            </div>
+
+            <div>
               <label className="block text-xs font-bold text-[#0F172A] mb-1.5">পেমেন্ট মাধ্যম</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div
+                onPointerDownCapture={(e) => e.stopPropagation()}
+                className="flex flex-col gap-1.5 max-h-[190px] overflow-y-auto snap-y p-2 rounded-[18px] bg-white/60 border border-[#E2E8F0] touch-pan-y"
+              >
                 {PAYMENT_METHODS.map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setPayMethod(m)}
-                    className={`min-h-[46px] px-3 rounded-[18px] border flex items-center gap-2 ${
+                    className={`snap-start shrink-0 w-full min-h-[46px] px-3.5 rounded-[14px] border flex items-center justify-between gap-2 ${
                       payMethod === m
-                        ? 'bg-[#E0F2FE]/80 border-[#38BDF8]'
-                        : 'bg-white/80 border-[#E2E8F0]'
+                        ? 'bg-[#E0F2FE]/85 border-[#38BDF8] shadow-xs'
+                        : 'bg-white/85 border-[#E2E8F0]'
                     }`}
                   >
                     <PaymentMethodBadge method={m} size="sm" />
+                    {payMethod === m && <Check className="w-4 h-4 text-[#0284C7] shrink-0" />}
                   </button>
                 ))}
               </div>
@@ -693,6 +947,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         selectedDate={payDate}
         selectedTime={payTime}
         includeTime={true}
+        zIndexClass="z-[70]"
         onConfirm={(d, t) => {
           setPayDate(d);
           setPayTime(t);
@@ -782,6 +1037,15 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
               </div>
             </div>
 
+            {selectedFee.collegeReceiptSerial && (
+              <div className="rounded-[18px] bg-[#F0F9FF] border border-[#BAE6FD] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#0369A1]">কলেজ রসিদ সিরিয়াল নম্বর</span>
+                <span className="font-extrabold text-[#0284C7] tabular-nums">
+                  #{selectedFee.collegeReceiptSerial}
+                </span>
+              </div>
+            )}
+
             {selectedFee.description && (
               <div className="glass-soft rounded-[18px] p-3.5 text-xs text-[#0F172A]">
                 {selectedFee.description}
@@ -819,6 +1083,11 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                             <p className="text-[11px] text-[#64748B]">
                               {formatBanglaDate(tx.transactionDate)} · {tx.receiptNumber}
                             </p>
+                            {tx.collegeReceiptSerial && (
+                              <p className="text-[11px] font-bold text-[#0284C7] tabular-nums">
+                                কলেজ সিরিয়াল: #{tx.collegeReceiptSerial}
+                              </p>
+                            )}
                           </div>
                         </div>
                         {foundReceipt && (
@@ -848,24 +1117,28 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
       {/* Delete Fee Confirmation */}
       <ActionSheet
         isOpen={!!deleteTargetFee}
-        onClose={() => setDeleteTargetFee(null)}
+        onClose={() => {
+          if (!deletingFee) setDeleteTargetFee(null);
+        }}
         title="ফি মুছে ফেলতে চান?"
         zIndexClass="z-[70]"
         footer={
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
+              disabled={deletingFee}
               onClick={() => setDeleteTargetFee(null)}
-              className="min-h-[46px] rounded-[18px] bg-white/80 border border-[#E2E8F0] text-[#64748B] font-bold text-sm"
+              className="min-h-[46px] rounded-[18px] bg-white/80 border border-[#E2E8F0] text-[#64748B] font-bold text-sm disabled:opacity-60"
             >
               বাতিল
             </button>
             <button
               type="button"
+              disabled={deletingFee}
               onClick={() => void handleDeleteFee()}
-              className="min-h-[46px] rounded-[18px] bg-[#F43F5E] text-white font-bold text-sm"
+              className="min-h-[46px] rounded-[18px] bg-[#F43F5E] text-white font-bold text-sm disabled:opacity-60"
             >
-              হ্যাঁ, মুছুন
+              {deletingFee ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছুন'}
             </button>
           </div>
         }

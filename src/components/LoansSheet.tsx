@@ -32,6 +32,7 @@ import {
 } from '../utils/formatters';
 import { ActionSheet } from './ActionSheet';
 import { CalendarActionSheet } from './CalendarActionSheet';
+import { useDialpadField } from './NumericDialpad';
 import { PaymentMethodBadge } from './PaymentMethodBadge';
 
 interface LoansSheetProps {
@@ -89,6 +90,33 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
   const [savingSettle, setSavingSettle] = useState(false);
 
   const [deletingLoan, setDeletingLoan] = useState<LoanRecord | null>(null);
+  const [deletingLoanInFlight, setDeletingLoanInFlight] = useState(false);
+
+  const phoneDial = useDialpadField({
+    id: 'loan-person-phone',
+    label: 'ফোন নম্বর',
+    value: personPhone,
+    mode: 'digits',
+    maxLength: 20,
+    fallbackInputMode: 'tel',
+    onChange: setPersonPhone,
+  });
+
+  const loanAmountDial = useDialpadField({
+    id: 'loan-total-amount',
+    label: 'টাকার পরিমাণ (৳)',
+    value: amountInput,
+    mode: 'decimal',
+    onChange: setAmountInput,
+  });
+
+  const settleAmountDial = useDialpadField({
+    id: 'loan-settle-amount',
+    label: 'পরিশোধ/আদায় (৳)',
+    value: settleAmountInput,
+    mode: 'decimal',
+    onChange: setSettleAmountInput,
+  });
 
   const summary = useMemo(() => {
     let receivableMinor = 0; // পাওনা (lent remaining)
@@ -228,7 +256,8 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletingLoan) return;
+    if (!deletingLoan || deletingLoanInFlight) return;
+    setDeletingLoanInFlight(true);
     try {
       await deleteLoanRecord(deletingLoan);
       setDeletingLoan(null);
@@ -236,6 +265,8 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
       onNotify('ধার ও পাওনার হিসাব মুছে ফেলা হয়েছে।', 'success');
     } catch {
       onNotify('হিসাব মুছে ফেলা যায়নি।', 'error');
+    } finally {
+      setDeletingLoanInFlight(false);
     }
   };
 
@@ -506,6 +537,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                   value={personPhone}
                   onChange={(e) => setPersonPhone(e.target.value)}
                   placeholder="01XXXXXXXXX"
+                  {...phoneDial.inputProps}
                   className="w-full min-h-[46px] pl-10 pr-3.5 rounded-[16px] bg-white/85 border border-[#E2E8F0] text-sm tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
                 />
               </div>
@@ -516,11 +548,11 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
             <label className="block text-xs font-bold text-[#0F172A] mb-1">টাকার পরিমাণ (৳)</label>
             <input
               type="text"
-              inputMode="decimal"
               required
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="পরিমাণ লিখুন"
+              {...loanAmountDial.inputProps}
               className="w-full min-h-[50px] px-4 rounded-[18px] bg-white/85 border border-[#E2E8F0] text-xl font-bold tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
             />
           </div>
@@ -731,6 +763,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                data-dialpad-keep="true"
                 onClick={() => setSettleAmountInput(String(selectedLoan.remainingAmountMinor / 100))}
                 className="min-h-[40px] rounded-[14px] bg-white/85 border border-[#E2E8F0] text-xs font-bold text-[#0284C7]"
               >
@@ -738,6 +771,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
               </button>
               <button
                 type="button"
+                data-dialpad-keep="true"
                 onClick={() =>
                   setSettleAmountInput(
                     String(Math.max(1, Math.round(selectedLoan.remainingAmountMinor / 200)))
@@ -755,10 +789,10 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
               </label>
               <input
                 type="text"
-                inputMode="decimal"
                 required
                 value={settleAmountInput}
                 onChange={(e) => setSettleAmountInput(e.target.value)}
+                {...settleAmountDial.inputProps}
                 className="w-full min-h-[50px] px-4 rounded-[18px] bg-white/85 border border-[#E2E8F0] text-xl font-bold tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
               />
             </div>
@@ -815,14 +849,18 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
         )}
       </ActionSheet>
 
-      {/* Payment Method Sliding Sheet */}
+      {/* Payment Method Sliding Sheet (Vertical Scrollable List) */}
       <ActionSheet
         isOpen={!!methodPickerTarget}
         onClose={() => setMethodPickerTarget(null)}
         title="পেমেন্ট মাধ্যম নির্বাচন"
+        subtitle="উপর-নিচে স্ক্রল করে মাধ্যম ট্যাপ করুন"
         zIndexClass="z-[80]"
       >
-        <div className="grid grid-cols-2 gap-2.5">
+        <div
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          className="flex flex-col gap-2 max-h-[54dvh] overflow-y-auto snap-y py-1 px-0.5 touch-pan-y"
+        >
           {PAYMENT_METHODS.map((m) => {
             const current = methodPickerTarget === 'add' ? paymentMethod : settleMethod;
             const active = current === m;
@@ -835,13 +873,13 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                   else setSettleMethod(m);
                   setMethodPickerTarget(null);
                 }}
-                className={`min-h-[50px] px-3 rounded-[18px] border flex items-center justify-between gap-2 transition-all ${
+                className={`snap-center shrink-0 w-full min-h-[52px] px-4 rounded-[18px] border flex items-center justify-between gap-2 transition-all ${
                   active
                     ? 'bg-[#E0F2FE] border-[#0284C7] shadow-xs'
-                    : 'bg-white/85 border-[#E2E8F0]'
+                    : 'bg-white/85 border-[#E2E8F0] hover:border-[#38BDF8]/70'
                 }`}
               >
-                <PaymentMethodBadge method={m} size="sm" />
+                <PaymentMethodBadge method={m} size="md" />
                 {active && <Check className="w-4 h-4 text-[#0284C7] shrink-0" />}
               </button>
             );
@@ -852,24 +890,28 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
       {/* Delete Loan Confirmation Sheet */}
       <ActionSheet
         isOpen={!!deletingLoan}
-        onClose={() => setDeletingLoan(null)}
+        onClose={() => {
+          if (!deletingLoanInFlight) setDeletingLoan(null);
+        }}
         title="হিসাব মুছে ফেলবেন?"
         zIndexClass="z-[80]"
         footer={
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
+              disabled={deletingLoanInFlight}
               onClick={() => setDeletingLoan(null)}
-              className="min-h-[46px] rounded-[18px] bg-white/85 border border-[#E2E8F0] text-[#64748B] font-bold text-sm"
+              className="min-h-[46px] rounded-[18px] bg-white/85 border border-[#E2E8F0] text-[#64748B] font-bold text-sm disabled:opacity-60"
             >
               বাতিল
             </button>
             <button
               type="button"
+              disabled={deletingLoanInFlight}
               onClick={() => void handleConfirmDelete()}
-              className="min-h-[46px] rounded-[18px] bg-[#F43F5E] text-white font-bold text-sm"
+              className="min-h-[46px] rounded-[18px] bg-[#F43F5E] text-white font-bold text-sm disabled:opacity-60"
             >
-              হ্যাঁ, মুছুন
+              {deletingLoanInFlight ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছুন'}
             </button>
           </div>
         }

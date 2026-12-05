@@ -118,6 +118,7 @@ export async function verifyReceiptInput(
         r.receiptNumber.toLowerCase() === q ||
         r.transactionId.toLowerCase() === q ||
         r.receiptId.toLowerCase() === q ||
+        (r.collegeReceiptSerial && r.collegeReceiptSerial.toLowerCase() === q) ||
         (r.externalPaymentTxId && r.externalPaymentTxId.toLowerCase() === q)
     );
   }
@@ -129,7 +130,8 @@ export async function verifyReceiptInput(
       (t) =>
         t.receiptNumber.toLowerCase() === q ||
         t.transactionId.toLowerCase() === q ||
-        t.receiptId.toLowerCase() === q
+        t.receiptId.toLowerCase() === q ||
+        (t.collegeReceiptSerial && t.collegeReceiptSerial.toLowerCase() === q)
     );
     if (txMatch) {
       foundReceipt = {
@@ -146,6 +148,7 @@ export async function verifyReceiptInput(
         description: txMatch.description,
         externalPaymentTxId: txMatch.externalPaymentTxId,
         receiptFileUrl: txMatch.attachmentUrl,
+        collegeReceiptSerial: txMatch.collegeReceiptSerial ?? '',
         generatedAt: txMatch.createdAt,
       };
     }
