@@ -32,14 +32,32 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses & install Android 37 platform
+      - name: Set up Android SDK & accept licenses
         shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" || true
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=${ANDROID_SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK}" >> "$GITHUB_ENV"
+          echo "${ANDROID_SDK}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${ANDROID_SDK}/platform-tools" >> "$GITHUB_PATH"
+
+          SDK_MANAGER=""
+          if [ -x "${ANDROID_SDK}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDK_MANAGER="${ANDROID_SDK}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDK_MANAGER="$(find "${ANDROID_SDK}/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+
+          mkdir -p "${ANDROID_SDK}/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "${ANDROID_SDK}/licenses/android-sdk-license"
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "${ANDROID_SDK}/licenses/android-sdk-preview-license"
+
+          if [ -n "$SDK_MANAGER" ]; then
+            set +o pipefail
+            yes | "$SDK_MANAGER" --sdk_root="${ANDROID_SDK}" --licenses > /dev/null 2>&1 || true
+            "$SDK_MANAGER" --sdk_root="${ANDROID_SDK}" "platform-tools" "platforms;android-37" || true
+            set -o pipefail
+          fi
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -100,6 +118,7 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           node scripts/prepare-android.mjs
           npx cap sync android
           chmod +x android/gradlew
