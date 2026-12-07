@@ -70,7 +70,7 @@ jobs:
             ${{ runner.os }}-gradle-
 
       - name: Install npm dependencies
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Build web assets (Vite + PWA)
         run: npm run build
