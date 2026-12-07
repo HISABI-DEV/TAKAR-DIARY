@@ -1,0 +1,150 @@
+name: Build Android APK & Publish Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build APK & Upload to GitHub Releases
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses & install Android 37 platform
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" || true
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web assets (Vite + PWA)
+        run: npm run build
+
+      - name: Determine release version & tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+            VERSION="1.0.${{ github.run_number }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Decode optional release keystore
+        id: keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.keystore"
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "path=${{ runner.temp }}/release.keystore" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate & sync Capacitor Android project
+        shell: bash
+        env:
+          APK_VERSION_CODE: ${{ steps.meta.outputs.code }}
+          APK_VERSION_NAME: ${{ steps.meta.outputs.version }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node scripts/prepare-android.mjs
+          npx cap sync android
+          chmod +x android/gradlew
+
+      - name: Build Android APK
+        shell: bash
+        run: |
+          mkdir -p release-apks
+          cd android
+          if [ "${{ steps.keystore.outputs.has_keystore }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+            APK_SOURCE="app/build/outputs/apk/release/app-release.apk"
+          else
+            ./gradlew assembleDebug --no-daemon
+            APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          cd ..
+          cp "android/${APK_SOURCE}" "release-apks/Takar-Diary-v${{ steps.meta.outputs.version }}.apk"
+          cp "android/${APK_SOURCE}" "release-apks/Takar-Diary-latest.apk"
+          ls -lh release-apks/
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Takar-Diary-APK-${{ steps.meta.outputs.tag }}
+          path: release-apks/*.apk
+          retention-days: 30
+
+      - name: Create GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: টাকার ডায়েরি APK (${{ steps.meta.outputs.tag }})
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            ### টাকার ডায়েরি — TAKAR DIARY (${{ steps.meta.outputs.tag }})
+
+            **Android APK ডাউনলোড ও ইনস্টল করার নিয়ম:**
+            1. নিচের **Assets** থেকে `Takar-Diary-v${{ steps.meta.outputs.version }}.apk` (অথবা `Takar-Diary-latest.apk`) ডাউনলোড করুন।
+            2. ডাউনলোড শেষে ফাইলটিতে ট্যাপ করে **Install** করুন (প্রথমবার হলে *Unknown sources / এই উৎস থেকে ইনস্টল করার অনুমতি* অন করুন)।
+
+            Commit: `${{ github.sha }}`
+          files: |
+            release-apks/Takar-Diary-v${{ steps.meta.outputs.version }}.apk
+            release-apks/Takar-Diary-latest.apk
