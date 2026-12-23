@@ -497,7 +497,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <div className="w-11 h-11 rounded-[16px] bg-gradient-to-br from-white to-[#E0F2FE] border border-white/90 p-2 flex items-center justify-center shadow-xs shrink-0">
           <img
             src="/assets/aistudio/more_041c990e.png"
@@ -505,9 +505,9 @@ export const MoreView: React.FC<MoreViewProps> = ({
             className="w-full h-full object-contain"
           />
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-[#0F172A]">আরও অপশন</h1>
-          <p className="text-xs text-[#64748B] mt-0.5">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] truncate">আরও অপশন</h1>
+          <p className="text-xs text-[#64748B] mt-0.5 leading-snug">
             বাজেট, ধার-পাওনা, QR রসিদ যাচাই এবং অ্যাকাউন্ট সেটিংস
           </p>
         </div>
@@ -567,13 +567,13 @@ export const MoreView: React.FC<MoreViewProps> = ({
           onClick={() => openSheet('logout')}
           className="w-full px-5 py-4 hover:bg-[#FFF1F2]/80 transition-colors flex items-center justify-between gap-3 text-left"
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-[14px] bg-[#FFF1F2] text-[#F43F5E] flex items-center justify-center shrink-0">
               <LogOut className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-sm font-bold text-[#F43F5E]">লগআউট করুন</p>
-              <p className="text-xs text-[#64748B] mt-0.5">সেশন থেকে নিরাপদে বের হয়ে যান</p>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#F43F5E] truncate">লগআউট করুন</p>
+              <p className="text-xs text-[#64748B] mt-0.5 truncate">সেশন থেকে নিরাপদে বের হয়ে যান</p>
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-[#F43F5E] shrink-0" />
@@ -672,20 +672,20 @@ export const MoreView: React.FC<MoreViewProps> = ({
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 min-w-0">
             <input
               type="text"
               value={catName}
               onChange={(e) => setCatName(e.target.value)}
               placeholder="নতুন ক্যাটাগরির নাম লিখুন"
               maxLength={60}
-              className="flex-1 min-h-[44px] px-3.5 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
+              className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
             />
             <button
               type="submit"
-              className="min-h-[44px] px-4 rounded-[14px] sky-white-gradient text-white text-xs font-bold flex items-center gap-1"
+              className="min-h-[44px] px-4 rounded-[14px] sky-white-gradient text-white text-xs font-bold flex items-center gap-1 shrink-0 whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" />
               যুক্ত
             </button>
           </div>
@@ -694,8 +694,8 @@ export const MoreView: React.FC<MoreViewProps> = ({
         <div className="divide-y divide-[#E2E8F0]/75 glass-card rounded-[20px]">
           {categories.map((cat) => (
             <div key={cat.categoryId} className="p-3.5 flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-bold text-[#0F172A]">{cat.categoryName}</p>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#0F172A] truncate">{cat.categoryName}</p>
                 <p className="text-[11px] text-[#64748B]">
                   {cat.categoryType === 'income' ? 'আয়' : 'ব্যয়'} ·{' '}
                   {cat.status === 'active' ? 'সক্রিয়' : 'আর্কাইভ করা'}
@@ -709,9 +709,9 @@ export const MoreView: React.FC<MoreViewProps> = ({
                     cat.status === 'active' ? 'archived' : 'active'
                   )
                 }
-                className="min-h-[36px] px-3 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] text-xs font-bold flex items-center gap-1"
+                className="min-h-[40px] px-3 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] text-xs font-bold flex items-center gap-1 shrink-0 whitespace-nowrap"
               >
-                <Archive className="w-3.5 h-3.5" />
+                <Archive className="w-3.5 h-3.5 shrink-0" />
                 <span>{cat.status === 'active' ? 'আর্কাইভ' : 'সক্রিয়'}</span>
               </button>
             </div>

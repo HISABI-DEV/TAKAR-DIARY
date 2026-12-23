@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Calendar,
   Check,
   ChevronRight,
   Hash,
   Paperclip,
   Plus,
+  SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
 import {
   COLLEGE_FEE_CATEGORIES,
@@ -25,20 +28,26 @@ import {
   compressImageToDataUrl,
   formatBanglaDate,
   formatBanglaTime,
+  formatBDT,
+  formatBDTInBanglaWords,
   generateUniqueIds,
   getDhakaNow,
   toMinorUnits,
 } from '../utils/formatters';
+import { parseAutoTransactionText } from '../utils/smartTxParser';
 import { ActionSheet } from './ActionSheet';
 import { CalendarActionSheet } from './CalendarActionSheet';
 import { useDialpadField } from './NumericDialpad';
 import { PaymentMethodBadge } from './PaymentMethodBadge';
+
+export type TransactionEntryMode = 'manual' | 'auto';
 
 interface TransactionFormSheetProps {
   isOpen: boolean;
   onClose: () => void;
   userId: string;
   initialType: TransactionType;
+  initialMode?: TransactionEntryMode;
   editingTx?: TransactionRecord | null;
   categories: CategoryRecord[];
   isOnline: boolean;
@@ -61,20 +70,41 @@ interface TransactionFormSheetProps {
       collegeReceiptSerial?: string;
     };
   }) => void;
-  onSuccess: (message: string, receiptId?: string) => void;
+  onSuccess: (
+    message: string,
+    receiptId?: string,
+    savedTx?: {
+      transactionType: TransactionType;
+      categoryName: string;
+      transactionDate: string;
+      amountMinor: number;
+    }
+  ) => void;
 }
+
+const AUTO_EXAMPLES = [
+  'আজ বিকাশে ২৫০ টাকা খাবার খরচ',
+  'টিউশনি থেকে ৩০০০ টাকা পেলাম নগদ টাকা',
+  'কলেজ ফি ১৫০০ টাকা দিলাম সিরিয়াল CF-104',
+  'গতকাল রিকশা ভাড়া ৬০ টাকা',
+];
 
 export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
   isOpen,
   onClose,
   userId,
   initialType,
+  initialMode = 'manual',
   editingTx,
   categories,
   isOnline,
   onQueueOffline,
   onSuccess,
 }) => {
+  const [entryMode, setEntryMode] = useState<TransactionEntryMode>(initialMode);
+  const [autoText, setAutoText] = useState('');
+  const [autoTypeOverride, setAutoTypeOverride] = useState<TransactionType | null>(null);
+
   const [txType, setTxType] = useState<TransactionType>(initialType);
   const [amountInput, setAmountInput] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
@@ -124,10 +154,34 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
     [categories, txType]
   );
 
+  const parsedAuto = useMemo(() => {
+    if (!autoText.trim()) return null;
+    const base = parseAutoTransactionText(autoText, categories, initialType);
+    if (!autoTypeOverride || autoTypeOverride === base.transactionType) return base;
+    const matchingCat =
+      categories.find(
+        (c) =>
+          c.categoryType === autoTypeOverride &&
+          c.status === 'active' &&
+          c.categoryName.includes('অন্যান্য')
+      ) ??
+      categories.find((c) => c.categoryType === autoTypeOverride && c.status === 'active');
+    return {
+      ...base,
+      transactionType: autoTypeOverride,
+      categoryId: matchingCat?.categoryId ?? 'cat_general',
+      categoryName:
+        matchingCat?.categoryName ?? (autoTypeOverride === 'income' ? 'অন্যান্য আয়' : 'অন্যান্য'),
+    };
+  }, [autoText, categories, initialType, autoTypeOverride]);
+
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
+    setAutoText('');
+    setAutoTypeOverride(null);
     if (editingTx) {
+      setEntryMode('manual');
       setTxType(editingTx.transactionType);
       setAmountInput(String(editingTx.amountMinor / 100));
       setSelectedCategoryId(editingTx.categoryId);
@@ -142,6 +196,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
       setAttachmentPreview(editingTx.attachmentUrl);
       setAttachmentFile(null);
     } else {
+      setEntryMode(initialMode);
       const now = getDhakaNow();
       setTxType(initialType);
       setAmountInput('');
@@ -163,7 +218,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
         firstCat?.categoryName ?? (initialType === 'income' ? 'অন্যান্য আয়' : 'অন্যান্য')
       );
     }
-  }, [isOpen, initialType, editingTx, categories]);
+  }, [isOpen, initialType, initialMode, editingTx, categories]);
 
   const handleTypeSwitch = (nextType: TransactionType) => {
     setTxType(nextType);
@@ -225,11 +280,104 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
     setShowConfirmSheet(true);
   };
 
+  const handleApplyParsedToManual = () => {
+    if (!parsedAuto) return;
+    setTxType(parsedAuto.transactionType);
+    setAmountInput(parsedAuto.amountInput);
+    setSelectedCategoryId(parsedAuto.categoryId);
+    setSelectedCategoryName(parsedAuto.categoryName);
+    setPaymentMethod(parsedAuto.paymentMethod);
+    setTxDate(parsedAuto.transactionDate);
+    setTxTime(parsedAuto.transactionTime);
+    setDescription(parsedAuto.description);
+    setCollegeReceiptSerial(parsedAuto.collegeReceiptSerial);
+    setExternalPaymentTxId(parsedAuto.externalPaymentTxId);
+    setErrorMsg('');
+    setEntryMode('manual');
+  };
+
+  const handleAutoCreateReceipt = async () => {
+    setErrorMsg('');
+    if (!parsedAuto || parsedAuto.amountMinor <= 0) {
+      setErrorMsg('অনুগ্রহ করে টাকার পরিমাণসহ আপনার আয় বা ব্যয় কথায় লিখুন। যেমন: "আজ বিকাশে ২৫০ টাকা খাবার খরচ"');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const savedMeta = {
+        transactionType: parsedAuto.transactionType,
+        categoryName: parsedAuto.categoryName,
+        transactionDate: parsedAuto.transactionDate,
+        amountMinor: parsedAuto.amountMinor,
+      };
+
+      if (!isOnline) {
+        const ids = generateUniqueIds(parsedAuto.transactionDate);
+        onQueueOffline({
+          idempotencyKey: ids.transactionId,
+          userId,
+          payload: {
+            transactionType: parsedAuto.transactionType,
+            amountMinor: parsedAuto.amountMinor,
+            categoryId: parsedAuto.categoryId || 'cat_general',
+            categoryName: parsedAuto.categoryName,
+            paymentMethod: parsedAuto.paymentMethod,
+            description: parsedAuto.description,
+            note: 'অটোমেটিক টেক্সট থেকে তৈরি',
+            transactionDate: parsedAuto.transactionDate,
+            transactionTime: parsedAuto.transactionTime,
+            externalPaymentTxId: parsedAuto.externalPaymentTxId,
+            attachmentUrl: '',
+            collegeFeeId: '',
+            collegeReceiptSerial: parsedAuto.collegeReceiptSerial,
+          },
+        });
+        onClose();
+        onSuccess('ইন্টারনেট না থাকায় অটো হিসাবটি PENDING হিসেবে সংরক্ষিত হয়েছে।', undefined, savedMeta);
+        return;
+      }
+
+      const result = await createTransactionWithReceipt({
+        userId,
+        transactionType: parsedAuto.transactionType,
+        amountMinor: parsedAuto.amountMinor,
+        categoryId: parsedAuto.categoryId || 'cat_general',
+        categoryName: parsedAuto.categoryName,
+        paymentMethod: parsedAuto.paymentMethod,
+        description: parsedAuto.description,
+        note: 'অটোমেটিক টেক্সট থেকে তৈরি',
+        transactionDate: parsedAuto.transactionDate,
+        transactionTime: parsedAuto.transactionTime,
+        externalPaymentTxId: parsedAuto.externalPaymentTxId,
+        attachmentUrl: '',
+        collegeReceiptSerial: parsedAuto.collegeReceiptSerial,
+      });
+
+      onClose();
+      onSuccess(
+        'অটোমেটিক রসিদ তৈরি ও সংরক্ষণ সম্পন্ন হয়েছে!',
+        result.receiptId,
+        savedMeta
+      );
+    } catch {
+      setErrorMsg('অটোমেটিক রসিদ তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleFinalSave = async () => {
     setShowConfirmSheet(false);
     setSaving(true);
     setErrorMsg('');
     const minor = toMinorUnits(amountInput);
+    const savedMeta = {
+      transactionType: txType,
+      categoryName: selectedCategoryName,
+      transactionDate: txDate,
+      amountMinor: minor,
+    };
 
     try {
       if (!isOnline && !editingTx) {
@@ -254,7 +402,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
           },
         });
         onClose();
-        onSuccess('ইন্টারনেট না থাকায় হিসাবটি PENDING হিসেবে সংরক্ষিত হয়েছে।');
+        onSuccess('ইন্টারনেট না থাকায় হিসাবটি PENDING হিসেবে সংরক্ষিত হয়েছে।', undefined, savedMeta);
         return;
       }
 
@@ -283,7 +431,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
           collegeReceiptSerial: collegeReceiptSerial.trim(),
         });
         onClose();
-        onSuccess('লেনদেন সফলভাবে হালনাগাদ হয়েছে।', editingTx.receiptId);
+        onSuccess('লেনদেন সফলভাবে হালনাগাদ হয়েছে।', editingTx.receiptId, savedMeta);
       } else {
         const result = await createTransactionWithReceipt({
           userId,
@@ -305,7 +453,8 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
           txType === 'income'
             ? 'আয় সফলভাবে যুক্ত হয়েছে এবং রসিদ তৈরি হয়েছে।'
             : 'ব্যয় সংরক্ষিত হয়েছে এবং রসিদ তৈরি হয়েছে।',
-          result.receiptId
+          result.receiptId,
+          savedMeta
         );
       }
     } catch {
@@ -321,6 +470,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
     Boolean(editingTx?.collegeReceiptSerial) ||
     selectedCategoryName === 'কলেজ ফি' ||
     (COLLEGE_FEE_CATEGORIES as readonly string[]).includes(selectedCategoryName);
+  const manualMinor = toMinorUnits(amountInput);
 
   return (
     <>
@@ -330,23 +480,226 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
         title={
           editingTx
             ? 'লেনদেন সম্পাদনা করুন'
+            : entryMode === 'auto'
+            ? 'অটোমেটিক রসিদ তৈরি'
             : txType === 'income'
             ? 'নতুন আয় যুক্ত করুন'
             : 'নতুন ব্যয় যুক্ত করুন'
         }
-        subtitle="প্রতিটি লেনদেনের জন্য স্বয়ংক্রিয়ভাবে ডিজিটাল রসিদ তৈরি হবে"
+        subtitle={
+          entryMode === 'auto' && !editingTx
+            ? 'শুধু কথায় লিখে দিন — স্বয়ংক্রিয়ভাবে রসিদ তৈরি হবে'
+            : 'প্রতিটি লেনদেনের জন্য স্বয়ংক্রিয়ভাবে ডিজিটাল রসিদ তৈরি হবে'
+        }
         footer={
-          <button
-            type="submit"
-            form="transaction-entry-form"
-            disabled={saving}
-            className="w-full min-h-[50px] rounded-[18px] sky-white-gradient text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
-          >
-            <Check className="w-4 h-4" />
-            <span>{saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}</span>
-          </button>
+          entryMode === 'auto' && !editingTx ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={!parsedAuto || saving}
+                onClick={handleApplyParsedToManual}
+                className="min-h-[46px] px-3 rounded-[18px] bg-white/85 border border-[#E2E8F0] hover:bg-white text-[#0284C7] font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <SlidersHorizontal className="w-4 h-4 shrink-0" />
+                <span>ম্যানুয়ালে সম্পাদনা</span>
+              </button>
+              <button
+                type="button"
+                disabled={!parsedAuto || parsedAuto.amountMinor <= 0 || saving}
+                onClick={() => void handleAutoCreateReceipt()}
+                className="min-h-[48px] px-3 rounded-[18px] sky-white-gradient text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform disabled:opacity-55"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{saving ? 'রসিদ তৈরি হচ্ছে...' : 'অটো রসিদ তৈরি করুন'}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="submit"
+              form="transaction-entry-form"
+              disabled={saving}
+              className="w-full min-h-[50px] rounded-[18px] sky-white-gradient text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
+            >
+              <Check className="w-4 h-4" />
+              <span>{saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}</span>
+            </button>
+          )
         }
       >
+        {/* Dual Entry System Switch: Manual vs Automatic */}
+        {!editingTx && (
+          <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[18px] bg-[#F0F9FF]/90 border border-[#BAE6FD]">
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMode('manual');
+                setErrorMsg('');
+              }}
+              className={`min-h-[42px] px-2 rounded-[14px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${
+                entryMode === 'manual'
+                  ? 'sky-white-gradient text-white shadow-sm'
+                  : 'text-[#0369A1] hover:bg-white/60'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span>ম্যানুয়াল সিস্টেম</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMode('auto');
+                setErrorMsg('');
+              }}
+              className={`min-h-[42px] px-2 rounded-[14px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${
+                entryMode === 'auto'
+                  ? 'sky-white-gradient text-white shadow-sm'
+                  : 'text-[#0369A1] hover:bg-white/60'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>অটোমেটিক সিস্টেম</span>
+            </button>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="rounded-[18px] bg-[#FFF1F2] border border-[#FECDD3] p-3 text-xs text-[#E11D48] font-semibold">
+            {errorMsg}
+          </div>
+        )}
+
+        {entryMode === 'auto' && !editingTx ? (
+          <div className="space-y-4">
+            <div className="champagne-sheen rounded-[20px] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[#0369A1] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>কথায় লিখে আপনার আয় বা ব্যয় বলুন</span>
+                </label>
+              </div>
+              <textarea
+                rows={3}
+                value={autoText}
+                onChange={(e) => {
+                  setAutoText(e.target.value);
+                  setAutoTypeOverride(null);
+                  setErrorMsg('');
+                }}
+                placeholder="যেমন: আজ বিকাশে ৩৫০ টাকা খাবার খরচ বা টিউশনি থেকে ৪০০০ টাকা পেলাম..."
+                maxLength={300}
+                className="w-full p-3.5 rounded-[16px] bg-white/90 border border-[#BAE6FD] text-sm font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
+              />
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                টাকার পরিমাণ, আয়/ব্যয়, মাধ্যম (বিকাশ/নগদ/রকেট/ব্যাংক/ক্যাশ), তারিখ ও কলেজ রসিদ সিরিয়াল লিখলে অটোমেটিক ধরে নেবে।
+              </p>
+            </div>
+
+            {/* Quick Example Prompts */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold text-[#64748B]">নমুনা উদাহরণ (ট্যাপ করে দেখুন)</p>
+              <div className="flex flex-col gap-1.5">
+                {AUTO_EXAMPLES.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => {
+                      setAutoText(sample);
+                      setAutoTypeOverride(null);
+                      setErrorMsg('');
+                    }}
+                    className="w-full min-h-[40px] px-3.5 py-2 rounded-[14px] bg-white/80 border border-[#E2E8F0] hover:border-[#38BDF8] text-left text-xs font-semibold text-[#0F172A] transition-colors"
+                  >
+                    &ldquo;{sample}&rdquo;
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Live Parsed Preview */}
+            {parsedAuto && (
+              <div className="glass-card rounded-[20px] p-4 space-y-3 border border-[#BAE6FD]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0369A1]">স্বয়ংক্রিয় বিশ্লেষণ প্রিভিউ</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAutoTypeOverride(
+                        parsedAuto.transactionType === 'income' ? 'expense' : 'income'
+                      )
+                    }
+                    className={`min-h-[30px] px-2.5 rounded-[10px] text-[11px] font-bold ${
+                      parsedAuto.transactionType === 'income'
+                        ? 'bg-[#D1FAE5] text-[#065F46]'
+                        : 'bg-[#FFE4E6] text-[#9F1239]'
+                    }`}
+                  >
+                    {parsedAuto.transactionType === 'income' ? 'আয় (বদলাতে ট্যাপ)' : 'ব্যয় (বদলাতে ট্যাপ)'}
+                  </button>
+                </div>
+
+                {parsedAuto.warnings.length > 0 && (
+                  <div className="rounded-[14px] bg-[#FEF3C7] border border-[#FDE68A] px-3 py-2 flex items-start gap-2 text-xs text-[#92400E] font-semibold">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{parsedAuto.warnings[0]}</span>
+                  </div>
+                )}
+
+                <div
+                  className={`rounded-[16px] p-3.5 text-center space-y-1 ${
+                    parsedAuto.transactionType === 'income' ? 'card-3d-income' : 'card-3d-expense'
+                  }`}
+                >
+                  <p className="text-xs font-bold text-[#64748B]">শনাক্তকৃত পরিমাণ</p>
+                  <p
+                    className={`text-2xl font-extrabold tabular-nums ${
+                      parsedAuto.transactionType === 'income' ? 'text-[#064E3B]' : 'text-[#881337]'
+                    }`}
+                  >
+                    {parsedAuto.amountMinor > 0 ? formatBDT(parsedAuto.amountMinor) : '৳ ০'}
+                  </p>
+                  {parsedAuto.amountMinor > 0 && (
+                    <p className="text-[11px] font-semibold text-[#334155]">
+                      কথায়: {formatBDTInBanglaWords(parsedAuto.amountMinor)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[#64748B] shrink-0">ক্যাটাগরি</span>
+                    <span className="font-bold text-[#0F172A] text-right min-w-0 truncate">
+                      {parsedAuto.categoryName}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center gap-3">
+                    <span className="text-[#64748B] shrink-0">পেমেন্ট মাধ্যম</span>
+                    <PaymentMethodBadge method={parsedAuto.paymentMethod} size="sm" />
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[#64748B] shrink-0">তারিখ ও সময়</span>
+                    <span className="font-semibold text-[#0F172A] text-right min-w-0">
+                      {formatBanglaDate(parsedAuto.transactionDate)} · {formatBanglaTime(parsedAuto.transactionTime)}
+                    </span>
+                  </div>
+                  {parsedAuto.collegeReceiptSerial && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">কলেজ সিরিয়াল</span>
+                      <span className="font-extrabold text-[#0284C7] tabular-nums">
+                        #{parsedAuto.collegeReceiptSerial}
+                      </span>
+                    </div>
+                  )}
+                  <div className="pt-1.5 border-t border-[#E2E8F0]/70">
+                    <span className="text-[#64748B]">বিবরণ: </span>
+                    <span className="font-semibold text-[#0F172A] break-words">
+                      {parsedAuto.description}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
         <form id="transaction-entry-form" onSubmit={handlePreSubmit} className="space-y-4">
           {/* Income / Expense Switcher */}
           <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[18px] bg-white/65 border border-[#E2E8F0]">
@@ -388,15 +741,9 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
             </button>
           </div>
 
-          {errorMsg && (
-            <div className="rounded-[18px] bg-[#FFF1F2] border border-[#FECDD3] p-3 text-xs text-[#E11D48] font-semibold">
-              {errorMsg}
-            </div>
-          )}
-
           {/* Amount Input */}
-          <div className="champagne-sheen rounded-[20px] p-4">
-            <label className="block text-xs font-bold text-[#64748B] mb-1.5">
+          <div className="champagne-sheen rounded-[20px] p-4 space-y-1.5">
+            <label className="block text-xs font-bold text-[#64748B]">
               {txType === 'income' ? 'কত টাকা পেয়েছেন?' : 'টাকার পরিমাণ'}
             </label>
             <div className="flex items-center gap-2">
@@ -411,6 +758,11 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
                 className="w-full bg-transparent text-3xl font-bold text-[#0F172A] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
               />
             </div>
+            {manualMinor > 0 && (
+              <p className="text-[11px] font-semibold text-[#0369A1] leading-snug pt-1 border-t border-[#BAE6FD]/60">
+                কথায়: {formatBDTInBanglaWords(manualMinor)}
+              </p>
+            )}
           </div>
 
           {/* Category Picker Trigger */}
@@ -570,6 +922,7 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
             )}
           </div>
         </form>
+        )}
       </ActionSheet>
 
       {/* Nested Category Selection Sheet (Vertical Scrollable List) */}
@@ -720,36 +1073,46 @@ export const TransactionFormSheet: React.FC<TransactionFormSheetProps> = ({
         }
       >
         <div className="champagne-sheen rounded-[20px] p-4 space-y-2.5 text-sm">
-          <div className="flex justify-between">
-            <span className="text-[#64748B]">ধরন</span>
+          <div className="flex justify-between gap-3">
+            <span className="text-[#64748B] shrink-0">ধরন</span>
             <span className="font-bold text-[#0F172A]">
               {txType === 'income' ? 'আয়' : 'ব্যয়'}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-[#64748B]">পরিমাণ</span>
+          <div className="flex justify-between gap-3">
+            <span className="text-[#64748B] shrink-0">পরিমাণ</span>
             <span className="font-bold text-lg text-[#0284C7] tabular-nums">
-              ৳ {amountInput}
+              {manualMinor > 0 ? formatBDT(manualMinor) : `৳ ${amountInput}`}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-[#64748B]">ক্যাটাগরি</span>
-            <span className="font-semibold text-[#0F172A]">{selectedCategoryName}</span>
+          {manualMinor > 0 && (
+            <div className="flex justify-between gap-3 text-xs">
+              <span className="text-[#64748B] shrink-0">কথায়</span>
+              <span className="font-semibold text-[#334155] text-right min-w-0 break-words">
+                {formatBDTInBanglaWords(manualMinor)}
+              </span>
+            </div>
+          )}
+          <div className="flex justify-between gap-3">
+            <span className="text-[#64748B] shrink-0">ক্যাটাগরি</span>
+            <span className="font-semibold text-[#0F172A] text-right min-w-0 truncate">
+              {selectedCategoryName}
+            </span>
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-[#64748B]">পেমেন্ট মাধ্যম</span>
+          <div className="flex justify-between items-center gap-3">
+            <span className="text-[#64748B] shrink-0">পেমেন্ট মাধ্যম</span>
             <PaymentMethodBadge method={paymentMethod} size="sm" />
           </div>
-          <div className="flex justify-between">
-            <span className="text-[#64748B]">তারিখ ও সময়</span>
-            <span className="font-semibold text-[#0F172A]">
+          <div className="flex justify-between gap-3">
+            <span className="text-[#64748B] shrink-0">তারিখ ও সময়</span>
+            <span className="font-semibold text-[#0F172A] text-right min-w-0">
               {formatBanglaDate(txDate)} · {formatBanglaTime(txTime)}
             </span>
           </div>
           {collegeReceiptSerial.trim() && (
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">কলেজ রসিদ সিরিয়াল</span>
-              <span className="font-bold text-[#0284C7] tabular-nums">
+            <div className="flex justify-between gap-3">
+              <span className="text-[#64748B] shrink-0">কলেজ রসিদ সিরিয়াল</span>
+              <span className="font-bold text-[#0284C7] tabular-nums text-right min-w-0 break-all">
                 #{collegeReceiptSerial.trim()}
               </span>
             </div>

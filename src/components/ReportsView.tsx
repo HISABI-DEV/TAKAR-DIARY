@@ -31,7 +31,16 @@ interface ReportsViewProps {
 
 type PeriodMode = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 
-const PIE_COLORS = ['#0284C7', '#10B981', '#F43F5E', '#38BDF8', '#6366F1', '#64748B'];
+const PIE_COLORS = [
+  '#7DD3FC', // Soft Sky Blue
+  '#6EE7B7', // Mint Emerald
+  '#FDA4AF', // Blush Rose
+  '#C4B5FD', // Lavender Iris
+  '#FDE68A', // Pastel Amber
+  '#5EEAD4', // Aqua Teal
+  '#A5B4FC', // Periwinkle
+  '#FDBA74', // Soft Peach
+];
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   profile,
@@ -197,7 +206,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-[16px] bg-gradient-to-br from-white to-[#E0F2FE] border border-white/90 p-1.5 flex items-center justify-center shadow-xs shrink-0">
             <img
               src="/assets/aistudio/report_33cbcdde.png"
@@ -205,15 +214,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               className="w-full h-full object-contain"
             />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-[#0F172A]">রিপোর্ট ও বিশ্লেষণ</h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] truncate">রিপোর্ট ও বিশ্লেষণ</h1>
+            <p className="text-xs text-[#64748B] mt-0.5 break-words">
               {formatBanglaDate(dateRange.from)} — {formatBanglaDate(dateRange.to)}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -225,7 +234,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             }}
             className="min-h-[42px] px-3.5 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>CSV EXPORT</span>
           </button>
 
@@ -235,14 +244,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             onClick={() => void handleExportPDF()}
             className="min-h-[42px] px-3.5 rounded-[18px] sky-white-gradient text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 shrink-0" />
             <span>{exportingPdf ? 'তৈরি হচ্ছে...' : 'PDF EXPORT'}</span>
           </button>
         </div>
       </div>
 
       {/* Period Selector */}
-      <div className="grid grid-cols-5 gap-1 p-1.5 rounded-[18px] bg-white/60 border border-white/85 backdrop-blur-xl">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 rounded-[18px] bg-white/60 border border-white/85 backdrop-blur-xl">
         {(
           [
             { id: 'daily', label: 'দৈনিক' },
@@ -256,7 +265,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             key={tab.id}
             type="button"
             onClick={() => setPeriod(tab.id)}
-            className={`min-h-[40px] min-w-0 px-1 rounded-[14px] text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap truncate ${
+            className={`min-h-[40px] min-w-0 px-2 rounded-[14px] text-xs font-bold transition-all whitespace-nowrap ${
               period === tab.id
                 ? 'sky-white-gradient text-white shadow-sm'
                 : 'text-[#64748B] hover:text-[#0F172A]'
@@ -268,11 +277,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {period === 'custom' && (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => setPickingTarget('start')}
-            className="min-w-0 min-h-[46px] px-3 sm:px-4 rounded-[18px] glass-card flex items-center justify-between gap-2 text-xs font-bold text-[#0F172A]"
+            className="min-w-0 min-h-[46px] px-3.5 sm:px-4 rounded-[18px] glass-card flex items-center justify-between gap-2 text-xs font-bold text-[#0F172A]"
           >
             <span className="truncate">শুরু: {formatBanglaDate(startDate)}</span>
             <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" />
@@ -280,7 +289,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => setPickingTarget('end')}
-            className="min-w-0 min-h-[46px] px-3 sm:px-4 rounded-[18px] glass-card flex items-center justify-between gap-2 text-xs font-bold text-[#0F172A]"
+            className="min-w-0 min-h-[46px] px-3.5 sm:px-4 rounded-[18px] glass-card flex items-center justify-between gap-2 text-xs font-bold text-[#0F172A]"
           >
             <span className="truncate">শেষ: {formatBanglaDate(endDate)}</span>
             <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" />
@@ -291,7 +300,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Printable Report Area */}
       <div ref={reportAreaRef} className="space-y-5 rounded-[24px] p-1" style={{ backgroundColor: '#F8FAFC' }}>
         <div className="glass-card rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-[14px] bg-gradient-to-br from-white to-[#E0F2FE] border border-white/90 p-1.5 flex items-center justify-center shrink-0">
               <img
                 src="/assets/aistudio/bill__1__9ec39f9f.png"
@@ -299,14 +308,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 className="w-full h-full object-contain"
               />
             </div>
-            <div>
-              <p className="text-sm font-bold text-[#0F172A]">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#0F172A] truncate">
                 {profile?.fullName || 'শিক্ষার্থী'} — আর্থিক রিপোর্ট
               </p>
-              <p className="text-xs text-[#64748B]">{profile?.institutionName}</p>
+              <p className="text-xs text-[#64748B] truncate">{profile?.institutionName}</p>
             </div>
           </div>
-          <p className="text-xs font-semibold text-[#0284C7]">
+          <p className="text-xs font-semibold text-[#0284C7] shrink-0">
             মোট লেনদেন: {toBanglaDigits(scopedTx.length)}টি
           </p>
         </div>
@@ -422,12 +431,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           <div className="lg:col-span-5 min-w-0 glass-card rounded-[24px] p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#0F172A]">খাতভিত্তিক ব্যয় বিভাজন</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#0F172A]">খাতভিত্তিক ব্যয় বিভাজন</h2>
+              {metrics.categoryBreakdown.length > 0 && (
+                <span className="text-[11px] font-semibold text-[#64748B] tabular-nums">
+                  {toBanglaDigits(metrics.categoryBreakdown.length)}টি খাত
+                </span>
+              )}
+            </div>
             {metrics.categoryBreakdown.length === 0 ? (
               <p className="text-xs text-[#64748B] py-12 text-center">কোনো ব্যয়ের তথ্য নেই।</p>
             ) : (
               <>
-                <div className="h-44 w-full">
+                <div className="h-48 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -436,41 +452,62 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         nameKey="name"
                         cx="50%"
                         cy="50%"
-                        innerRadius={38}
-                        outerRadius={68}
+                        innerRadius={42}
+                        outerRadius={74}
                         paddingAngle={3}
+                        stroke="#FFFFFF"
+                        strokeWidth={2.5}
                       >
                         {metrics.categoryBreakdown.map((entry, idx) => (
                           <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
                         ))}
                       </Pie>
                       <Tooltip
+                        formatter={(value: unknown, name: unknown) => {
+                          const num = Number(value) || 0;
+                          const totalMajor = Math.max(1, Math.round(metrics.totalExpense / 100));
+                          const sharePct = Math.round((num / totalMajor) * 100);
+                          return [
+                            `${formatBDT(num * 100)} (${toBanglaDigits(sharePct)}%)`,
+                            String(name ?? ''),
+                          ];
+                        }}
                         contentStyle={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.96)',
                           borderColor: '#E2E8F0',
                           borderRadius: '14px',
                           fontSize: '12px',
                           color: '#0F172A',
+                          boxShadow: '0 8px 24px rgba(31, 38, 135, 0.08)',
                         }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="space-y-1.5">
-                  {metrics.categoryBreakdown.slice(0, 5).map((item, idx) => (
-                    <div key={item.name} className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 text-[#0F172A]">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
-                        />
-                        {item.name}
-                      </span>
-                      <span className="font-bold tabular-nums text-[#0F172A]">
-                        {formatBDT(item.amountMinor)}
-                      </span>
-                    </div>
-                  ))}
+                <div className="space-y-2 pt-1">
+                  {metrics.categoryBreakdown.map((item, idx) => {
+                    const sharePct =
+                      metrics.totalExpense > 0
+                        ? Math.round((item.amountMinor / metrics.totalExpense) * 100)
+                        : 0;
+                    return (
+                      <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-2 text-[#0F172A] min-w-0">
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 border border-white shadow-xs"
+                            style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+                          />
+                          <span className="truncate font-medium">{item.name}</span>
+                        </span>
+                        <span className="font-bold tabular-nums text-[#0F172A] shrink-0">
+                          {formatBDT(item.amountMinor)}{' '}
+                          <span className="text-[11px] font-semibold text-[#64748B]">
+                            ({toBanglaDigits(sharePct)}%)
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             )}

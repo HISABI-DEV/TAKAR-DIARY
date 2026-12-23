@@ -10,6 +10,7 @@ import {
   formatBanglaDate,
   formatBanglaTime,
   formatBDT,
+  formatBDTInBanglaWords,
   formatFirestoreTimestampDhaka,
 } from '../utils/formatters';
 import { exportElementToBanglaPDF } from '../utils/pdfExport';
@@ -90,6 +91,7 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
 
   const collegeSerial =
     receipt.collegeReceiptSerial || transaction?.collegeReceiptSerial || '';
+  const amountInWords = formatBDTInBanglaWords(receipt.amountMinor);
 
   const handleShare = async () => {
     const shareText = [
@@ -98,6 +100,7 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
       ...(collegeSerial ? [`কলেজ রসিদ সিরিয়াল: ${collegeSerial}`] : []),
       `TRANSACTION ID: ${receipt.transactionId}`,
       `পরিমাণ: ${formatBDT(receipt.amountMinor)}`,
+      `কথায়: ${amountInWords}`,
       `ক্যাটাগরি: ${receipt.categoryName}`,
       `মাধ্যম: ${receipt.paymentMethod}`,
       `তারিখ: ${formatBanglaDate(receipt.transactionDate)} · ${formatBanglaTime(receipt.transactionTime)}`,
@@ -138,33 +141,33 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
       subtitle={`RECEIPT NO: ${receipt.receiptNumber}`}
       zIndexClass="z-[70]"
       footer={
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
           <button
             type="button"
             disabled={exporting}
             onClick={() => void handleDownloadPDF()}
-            className="min-w-0 min-h-[46px] px-2 sm:px-3 rounded-[18px] sky-white-gradient text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 active:scale-[0.98] transition-transform disabled:opacity-60 whitespace-nowrap"
+            className="col-span-2 sm:col-span-1 min-w-0 min-h-[46px] px-3 rounded-[18px] sky-white-gradient text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform disabled:opacity-60 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">{exporting ? 'তৈরি হচ্ছে...' : 'PDF ডাউনলোড'}</span>
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{exporting ? 'তৈরি হচ্ছে...' : 'PDF ডাউনলোড'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => void handleShare()}
-            className="min-w-0 min-h-[46px] px-2 sm:px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
+            className="min-w-0 min-h-[46px] px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
-            <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">শেয়ার করুন</span>
+            <Share2 className="w-4 h-4 shrink-0" />
+            <span>শেয়ার করুন</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-w-0 min-h-[46px] px-2 sm:px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
+            className="min-w-0 min-h-[46px] px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
-            <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">প্রিন্ট করুন</span>
+            <Printer className="w-4 h-4 shrink-0" />
+            <span>প্রিন্ট করুন</span>
           </button>
         </div>
       }
@@ -250,7 +253,7 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
 
         {/* Amount Hero Strip */}
         <div
-          className="rounded-[18px] p-4 text-center space-y-1"
+          className="rounded-[18px] p-4 text-center space-y-1.5"
           style={{
             background: isIncome
               ? 'linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 100%)'
@@ -267,7 +270,17 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
           >
             {formatBDT(receipt.amountMinor)}
           </p>
-          <p className="text-xs font-semibold" style={{ color: '#0F172A' }}>
+          <p
+            className="text-xs font-semibold leading-relaxed px-2 pt-1"
+            style={{
+              color: '#334155',
+              borderTop: '1px dashed rgba(148, 163, 184, 0.35)',
+            }}
+          >
+            <span style={{ color: '#64748B' }}>কথায়: </span>
+            {amountInWords}
+          </p>
+          <p className="text-xs font-bold" style={{ color: '#0F172A' }}>
             {receipt.categoryName}
           </p>
         </div>
@@ -275,38 +288,38 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
         {/* Structured Details Table */}
         <div className="space-y-2.5 text-xs">
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>শিক্ষার্থীর নাম</span>
-            <span className="font-bold text-right" style={{ color: '#0F172A' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>শিক্ষার্থীর নাম</span>
+            <span className="font-bold text-right min-w-0 break-words" style={{ color: '#0F172A' }}>
               {profile?.fullName ?? 'শিক্ষার্থী'}
             </span>
           </div>
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>প্রতিষ্ঠান</span>
-            <span className="font-semibold text-right" style={{ color: '#0F172A' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>প্রতিষ্ঠান</span>
+            <span className="font-semibold text-right min-w-0 break-words" style={{ color: '#0F172A' }}>
               {profile?.institutionName ?? ''}
             </span>
           </div>
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>RECEIPT NUMBER</span>
-            <span className="font-bold tabular-nums text-right" style={{ color: '#0284C7' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>RECEIPT NUMBER</span>
+            <span className="font-bold tabular-nums text-right min-w-0 break-all" style={{ color: '#0284C7' }}>
               {receipt.receiptNumber}
             </span>
           </div>
 
           {collegeSerial && (
             <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-              <span style={{ color: '#64748B' }}>কলেজ রসিদ সিরিয়াল</span>
-              <span className="font-extrabold tabular-nums text-right" style={{ color: '#0369A1' }}>
+              <span className="shrink-0" style={{ color: '#64748B' }}>কলেজ রসিদ সিরিয়াল</span>
+              <span className="font-extrabold tabular-nums text-right min-w-0 break-all" style={{ color: '#0369A1' }}>
                 #{collegeSerial}
               </span>
             </div>
           )}
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>TRANSACTION ID</span>
-            <span className="font-semibold tabular-nums text-right break-all" style={{ color: '#0F172A' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>TRANSACTION ID</span>
+            <span className="font-semibold tabular-nums text-right break-all min-w-0" style={{ color: '#0F172A' }}>
               {receipt.transactionId}
             </span>
           </div>
@@ -315,36 +328,36 @@ export const ReceiptViewerSheet: React.FC<ReceiptViewerSheetProps> = ({
             className="flex justify-between items-center gap-3 py-1"
             style={{ borderBottom: '1px solid #F1F5F9' }}
           >
-            <span style={{ color: '#64748B' }}>পেমেন্ট মাধ্যম</span>
+            <span className="shrink-0" style={{ color: '#64748B' }}>পেমেন্ট মাধ্যম</span>
             <PaymentMethodBadge method={receipt.paymentMethod} size="sm" />
           </div>
 
           {receipt.externalPaymentTxId && (
             <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-              <span style={{ color: '#64748B' }}>EXTERNAL PAYMENT TX ID</span>
-              <span className="font-bold tabular-nums text-right" style={{ color: '#0F172A' }}>
+              <span className="shrink-0" style={{ color: '#64748B' }}>EXTERNAL PAYMENT TX ID</span>
+              <span className="font-bold tabular-nums text-right break-all min-w-0" style={{ color: '#0F172A' }}>
                 {receipt.externalPaymentTxId}
               </span>
             </div>
           )}
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>লেনদেনের তারিখ ও সময়</span>
-            <span className="font-semibold text-right" style={{ color: '#0F172A' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>লেনদেনের তারিখ ও সময়</span>
+            <span className="font-semibold text-right min-w-0 break-words" style={{ color: '#0F172A' }}>
               {formatBanglaDate(receipt.transactionDate)} · {formatBanglaTime(receipt.transactionTime)}
             </span>
           </div>
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>হিসাব তৈরির সময়</span>
-            <span className="font-medium text-right" style={{ color: '#0F172A' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>হিসাব তৈরির সময়</span>
+            <span className="font-medium text-right min-w-0 break-words" style={{ color: '#0F172A' }}>
               {formatFirestoreTimestampDhaka(transaction?.createdAt ?? receipt.generatedAt)}
             </span>
           </div>
 
           <div className="flex justify-between gap-3 py-1" style={{ borderBottom: '1px solid #F1F5F9' }}>
-            <span style={{ color: '#64748B' }}>রসিদ তৈরি হয়েছে</span>
-            <span className="font-medium text-right" style={{ color: '#0F172A' }}>
+            <span className="shrink-0" style={{ color: '#64748B' }}>রসিদ তৈরি হয়েছে</span>
+            <span className="font-medium text-right min-w-0 break-words" style={{ color: '#0F172A' }}>
               {formatFirestoreTimestampDhaka(receipt.generatedAt)}
             </span>
           </div>

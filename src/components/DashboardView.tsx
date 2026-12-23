@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 import {
+  AlertOctagon,
   AlertTriangle,
   Bell,
   ChevronRight,
   HandCoins,
   Settings,
+  Sparkles,
   Target,
   TrendingDown,
   TrendingUp,
@@ -37,6 +39,7 @@ import {
   toBanglaDigits,
 } from '../utils/formatters';
 import { PaymentMethodBadge } from './PaymentMethodBadge';
+import type { TransactionEntryMode } from './TransactionFormSheet';
 
 interface DashboardViewProps {
   profile: UserProfile | null;
@@ -46,12 +49,13 @@ interface DashboardViewProps {
   loans: LoanRecord[];
   offlineQueue: PendingOfflineTransaction[];
   loading: boolean;
-  onQuickAdd: (type: TransactionType) => void;
+  onQuickAdd: (type: TransactionType, mode?: TransactionEntryMode) => void;
   onNavigate: (tab: AppTab) => void;
   onOpenNotifications: () => void;
   onOpenSettings: () => void;
   onOpenProfile?: () => void;
   onOpenBudgetSheet: () => void;
+  onOpenBudgetAlertSheet: () => void;
   onOpenLoansSheet: () => void;
   onSelectTransaction: (tx: TransactionRecord) => void;
 }
@@ -70,6 +74,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenSettings,
   onOpenProfile,
   onOpenBudgetSheet,
+  onOpenBudgetAlertSheet,
   onOpenLoansSheet,
   onSelectTransaction,
 }) => {
@@ -179,11 +184,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
 
     let alertCount = 0;
+    let exceededCount = 0;
     for (const b of monthBudgets) {
       const spent =
         b.scope === 'overall' ? totals.monthExpense : (catSpend.get(b.categoryName) ?? 0);
       const pct = b.limitMinor > 0 ? Math.round((spent / b.limitMinor) * 100) : 0;
       if (pct >= b.alertThresholdPct) alertCount += 1;
+      if (pct >= 100) exceededCount += 1;
     }
 
     const overallPct =
@@ -196,6 +203,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       overall,
       overallPct,
       alertCount,
+      exceededCount,
     };
   }, [budgets, transactions, currentMonthPrefix, totals.monthExpense]);
 
@@ -247,13 +255,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-6">
       {/* A. Welcome Header */}
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex items-center justify-between gap-2.5 sm:gap-4">
         <button
           type="button"
           onClick={onOpenProfile}
           className="flex items-center gap-3 min-w-0 text-left rounded-[18px] hover:opacity-90 active:scale-[0.99] transition-all"
         >
-          <div className="w-12 h-12 rounded-[18px] sky-white-gradient text-white font-bold text-base flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-[18px] sky-white-gradient text-white font-bold text-base flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
             {profile?.avatarUrl ? (
               <img
                 src={profile.avatarUrl}
@@ -269,7 +277,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="text-xs text-[#64748B] truncate">
               স্বাগতম · {profile?.institutionName || 'ডিপ্লোমা ইঞ্জিনিয়ারিং'}
             </p>
-            <h1 className="text-xl font-bold text-[#0F172A] truncate">
+            <h1 className="text-lg sm:text-xl font-bold text-[#0F172A] truncate">
               {profile?.fullName || 'শিক্ষার্থী'}
             </h1>
           </div>
@@ -300,6 +308,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       </header>
+
+      {/* Prominent Monthly Budget Exceeded / Warning Banner */}
+      {budgetSummary.alertCount > 0 && (
+        <button
+          type="button"
+          onClick={onOpenBudgetAlertSheet}
+          className={`w-full rounded-[22px] p-4 flex items-center justify-between gap-3 text-left transition-transform active:scale-[0.99] border ${
+            budgetSummary.exceededCount > 0
+              ? 'bg-[#FFF1F2]/95 border-[#FDA4AF] text-[#881337] shadow-sm'
+              : 'bg-[#FFFBEB]/95 border-[#FCD34D] text-[#92400E] shadow-sm'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
+                budgetSummary.exceededCount > 0
+                  ? 'bg-[#FFE4E6] text-[#E11D48]'
+                  : 'bg-[#FEF3C7] text-[#D97706]'
+              }`}
+            >
+              {budgetSummary.exceededCount > 0 ? (
+                <AlertOctagon className="w-5 h-5" />
+              ) : (
+                <AlertTriangle className="w-5 h-5" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold truncate">
+                {budgetSummary.exceededCount > 0
+                  ? 'মাসিক বাজেটের সীমা অতিক্রম করেছে!'
+                  : 'মাসিক বাজেট সতর্ক সীমায় পৌঁছেছে!'}
+              </p>
+              <p className="text-[11px] font-semibold opacity-90 truncate mt-0.5">
+                {budgetSummary.exceededCount > 0
+                  ? `${toBanglaDigits(budgetSummary.exceededCount)}টি বাজেট সীমা ছাড়িয়েছে — বিস্তারিত দেখতে ট্যাপ করুন`
+                  : `${toBanglaDigits(budgetSummary.alertCount)}টি বাজেটে সতর্কতা — বিস্তারিত দেখতে ট্যাপ করুন`}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 shrink-0 opacity-80" />
+        </button>
+      )}
 
       {/* Top Desktop Grid: Total Balance Card + Monthly Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -355,35 +405,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* D. Quick Actions */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onQuickAdd('income')}
-              className="min-w-0 min-h-[48px] px-2.5 sm:px-4 rounded-[18px] bg-gradient-to-b from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 border border-[#6EE7B7]/50 shadow-[0_10px_20px_-6px_rgba(5,150,105,0.45),inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-3px_0_rgba(6,78,59,0.35)] active:translate-y-0.5 transition-all whitespace-nowrap"
-            >
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-white/95 p-0.5 flex items-center justify-center shrink-0">
-                <img
-                  src="/assets/aistudio/add-wallet_47cc2a34.png"
-                  alt="আয় যোগ"
-                  className="w-full h-full object-contain"
-                />
-              </span>
-              <span className="truncate">আয় যোগ করুন</span>
-            </button>
+          <div className="space-y-2.5 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => onQuickAdd('income', 'manual')}
+                className="min-w-0 min-h-[48px] px-2.5 sm:px-4 rounded-[18px] bg-gradient-to-b from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 border border-[#6EE7B7]/50 shadow-[0_10px_20px_-6px_rgba(5,150,105,0.45),inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-3px_0_rgba(6,78,59,0.35)] active:translate-y-0.5 transition-all whitespace-nowrap"
+              >
+                <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-white/95 p-0.5 flex items-center justify-center shrink-0">
+                  <img
+                    src="/assets/aistudio/add-wallet_47cc2a34.png"
+                    alt="আয় যোগ"
+                    className="w-full h-full object-contain"
+                  />
+                </span>
+                <span className="truncate">আয় যোগ করুন</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onQuickAdd('expense', 'manual')}
+                className="min-w-0 min-h-[48px] px-2.5 sm:px-4 rounded-[18px] bg-gradient-to-b from-[#F43F5E] to-[#E11D48] hover:from-[#E11D48] hover:to-[#BE123C] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 border border-[#FDA4AF]/50 shadow-[0_10px_20px_-6px_rgba(225,29,72,0.45),inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-3px_0_rgba(136,19,55,0.35)] active:translate-y-0.5 transition-all whitespace-nowrap"
+              >
+                <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-white/95 p-0.5 flex items-center justify-center shrink-0">
+                  <img
+                    src="/assets/aistudio/cash-withdrawal_1c61cffe.png"
+                    alt="ব্যয় যোগ"
+                    className="w-full h-full object-contain"
+                  />
+                </span>
+                <span className="truncate">ব্যয় যোগ করুন</span>
+              </button>
+            </div>
 
             <button
               type="button"
-              onClick={() => onQuickAdd('expense')}
-              className="min-w-0 min-h-[48px] px-2.5 sm:px-4 rounded-[18px] bg-gradient-to-b from-[#F43F5E] to-[#E11D48] hover:from-[#E11D48] hover:to-[#BE123C] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 border border-[#FDA4AF]/50 shadow-[0_10px_20px_-6px_rgba(225,29,72,0.45),inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-3px_0_rgba(136,19,55,0.35)] active:translate-y-0.5 transition-all whitespace-nowrap"
+              onClick={() => onQuickAdd('expense', 'auto')}
+              className="w-full min-h-[44px] px-3.5 rounded-[18px] bg-[#F0F9FF] hover:bg-white border border-[#BAE6FD] text-[#0369A1] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.99]"
             >
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-white/95 p-0.5 flex items-center justify-center shrink-0">
-                <img
-                  src="/assets/aistudio/cash-withdrawal_1c61cffe.png"
-                  alt="ব্যয় যোগ"
-                  className="w-full h-full object-contain"
-                />
-              </span>
-              <span className="truncate">ব্যয় যোগ করুন</span>
+              <Sparkles className="w-4 h-4 text-[#0284C7] shrink-0" />
+              <span className="truncate">অটোমেটিক সিস্টেম — লিখেই রসিদ তৈরি করুন</span>
             </button>
           </div>
         </section>
@@ -415,22 +476,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-            <div className="min-w-0 rounded-[18px] card-3d-income p-2.5 sm:p-3 transition-transform duration-150 hover:-translate-y-0.5">
-              <p className="text-[10px] sm:text-[11px] text-[#065F46] font-bold truncate">এই মাসের আয়</p>
-              <p className="text-xs sm:text-base font-extrabold text-[#064E3B] tabular-nums mt-0.5 break-words">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="min-w-0 rounded-[18px] card-3d-income p-3 transition-transform duration-150 hover:-translate-y-0.5">
+              <p className="text-[11px] text-[#065F46] font-bold truncate">এই মাসের আয়</p>
+              <p className="text-sm sm:text-base font-extrabold text-[#064E3B] tabular-nums mt-0.5 break-words">
                 {formatBDT(totals.monthIncome)}
               </p>
             </div>
-            <div className="min-w-0 rounded-[18px] card-3d-expense p-2.5 sm:p-3 transition-transform duration-150 hover:-translate-y-0.5">
-              <p className="text-[10px] sm:text-[11px] text-[#9F1239] font-bold truncate">এই মাসের ব্যয়</p>
-              <p className="text-xs sm:text-base font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
+            <div className="min-w-0 rounded-[18px] card-3d-expense p-3 transition-transform duration-150 hover:-translate-y-0.5">
+              <p className="text-[11px] text-[#9F1239] font-bold truncate">এই মাসের ব্যয়</p>
+              <p className="text-sm sm:text-base font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
                 {formatBDT(totals.monthExpense)}
               </p>
             </div>
-            <div className="min-w-0 rounded-[18px] card-3d-neutral p-2.5 sm:p-3 transition-transform duration-150 hover:-translate-y-0.5">
-              <p className="text-[10px] sm:text-[11px] text-[#334155] font-bold truncate">আগের মাস (নিট)</p>
-              <p className="text-xs sm:text-base font-extrabold text-[#0F172A] tabular-nums mt-0.5 break-words">
+            <div className="col-span-2 sm:col-span-1 min-w-0 rounded-[18px] card-3d-neutral p-3 transition-transform duration-150 hover:-translate-y-0.5">
+              <p className="text-[11px] text-[#334155] font-bold truncate">আগের মাস (নিট)</p>
+              <p className="text-sm sm:text-base font-extrabold text-[#0F172A] tabular-nums mt-0.5 break-words">
                 {formatBDT(totals.prevNet)}
               </p>
             </div>
@@ -501,7 +562,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-[#64748B] tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[#64748B] tabular-nums">
                   <span>
                     খরচ {formatBDT(totals.monthExpense)} / {formatBDT(budgetSummary.overall.limitMinor)}
                   </span>
@@ -547,22 +608,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-            <div className="min-w-0 card-3d-sky rounded-[18px] p-2.5 sm:p-3 transition-transform duration-150 hover:-translate-y-0.5">
-              <p className="text-[10px] sm:text-[11px] text-[#075985] font-bold truncate">মোট কলেজ ফি</p>
-              <p className="text-xs sm:text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="col-span-2 sm:col-span-1 min-w-0 card-3d-sky rounded-[18px] p-3 transition-transform duration-150 hover:-translate-y-0.5">
+              <p className="text-[11px] text-[#075985] font-bold truncate">মোট কলেজ ফি</p>
+              <p className="text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">
                 {formatBDT(collegeSummary.totalFee)}
               </p>
             </div>
-            <div className="min-w-0 rounded-[18px] card-3d-income p-2.5 sm:p-3 transition-transform duration-150 hover:-translate-y-0.5">
-              <p className="text-[10px] sm:text-[11px] text-[#065F46] font-bold truncate">পরিশোধিত</p>
-              <p className="text-xs sm:text-sm font-extrabold text-[#064E3B] tabular-nums mt-0.5 break-words">
+            <div className="min-w-0 rounded-[18px] card-3d-income p-3 transition-transform duration-150 hover:-translate-y-0.5">
+              <p className="text-[11px] text-[#065F46] font-bold truncate">পরিশোধিত</p>
+              <p className="text-sm font-extrabold text-[#064E3B] tabular-nums mt-0.5 break-words">
                 {formatBDT(collegeSummary.paidFee)}
               </p>
             </div>
-            <div className="min-w-0 rounded-[18px] card-3d-expense p-2.5 sm:p-3 transition-transform duration-150 hover:-translate-y-0.5">
-              <p className="text-[10px] sm:text-[11px] text-[#9F1239] font-bold truncate">বাকি টাকা</p>
-              <p className="text-xs sm:text-sm font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
+            <div className="min-w-0 rounded-[18px] card-3d-expense p-3 transition-transform duration-150 hover:-translate-y-0.5">
+              <p className="text-[11px] text-[#9F1239] font-bold truncate">বাকি টাকা</p>
+              <p className="text-sm font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
                 {formatBDT(collegeSummary.dueFee)}
               </p>
             </div>

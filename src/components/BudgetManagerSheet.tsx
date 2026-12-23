@@ -293,17 +293,17 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
         }
       >
         {/* Month Selector Bar */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => {
               setPickerYear(Number(selectedMonth.split('-')[0]));
               setMonthPickerOpen(true);
             }}
-            className="min-h-[44px] px-3.5 rounded-[18px] glass-card flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0F172A] hover:bg-white/90"
+            className="min-h-[44px] min-w-0 px-3.5 rounded-[18px] glass-card flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0F172A] hover:bg-white/90"
           >
             <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" />
-            <span>{formatMonthTitle(selectedMonth)}</span>
+            <span className="truncate">{formatMonthTitle(selectedMonth)}</span>
             <ChevronDown className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
           </button>
 
@@ -331,7 +331,7 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm font-bold text-[#0F172A]">মোট মাসিক বাজেট</h3>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold shrink-0"
                         style={{
                           backgroundColor: st.isOver ? '#FFE4E6' : st.isWarn ? '#FEF3C7' : '#D1FAE5',
                           color: st.isOver ? '#BE123C' : st.isWarn ? '#B45309' : '#065F46',
@@ -349,7 +349,7 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
                       type="button"
                       onClick={() => openEditForm(overallBudget)}
                       aria-label="বাজেট সম্পাদনা"
-                      className="min-h-[36px] min-w-[36px] rounded-[12px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] flex items-center justify-center"
+                      className="min-h-[38px] min-w-[38px] rounded-[12px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] flex items-center justify-center"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -357,33 +357,33 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
                       type="button"
                       onClick={() => setDeletingBudget(overallBudget)}
                       aria-label="বাজেট মুছুন"
-                      className="min-h-[36px] min-w-[36px] rounded-[12px] bg-[#FFF1F2] text-[#F43F5E] flex items-center justify-center"
+                      className="min-h-[38px] min-w-[38px] rounded-[12px] bg-[#FFF1F2] text-[#F43F5E] flex items-center justify-center"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="min-w-0 card-3d-sky rounded-[16px] p-2.5">
-                    <p className="text-[10px] text-[#075985] font-bold truncate">মোট সীমা</p>
-                    <p className="text-xs sm:text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="col-span-2 sm:col-span-1 min-w-0 card-3d-sky rounded-[16px] p-3">
+                    <p className="text-[11px] text-[#075985] font-bold truncate">মোট সীমা</p>
+                    <p className="text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">
                       {formatBDT(overallBudget.limitMinor)}
                     </p>
                   </div>
-                  <div className="min-w-0 card-3d-expense rounded-[16px] p-2.5">
-                    <p className="text-[10px] text-[#9F1239] font-bold truncate">মোট খরচ</p>
+                  <div className="min-w-0 card-3d-expense rounded-[16px] p-3">
+                    <p className="text-[11px] text-[#9F1239] font-bold truncate">মোট খরচ</p>
                     <p className="text-xs sm:text-sm font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
                       {formatBDT(monthSpend.total)}
                     </p>
                   </div>
                   <div
-                    className={`min-w-0 rounded-[16px] p-2.5 ${
+                    className={`min-w-0 rounded-[16px] p-3 ${
                       st.remainingMinor >= 0 ? 'card-3d-income' : 'card-3d-expense'
                     }`}
                   >
                     <p
-                      className={`text-[10px] font-bold truncate ${
+                      className={`text-[11px] font-bold truncate ${
                         st.remainingMinor >= 0 ? 'text-[#065F46]' : 'text-[#9F1239]'
                       }`}
                     >
@@ -406,7 +406,7 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
                       style={{ width: `${st.clampedBar}%`, backgroundColor: st.barColor }}
                     />
                   </div>
-                  <div className="flex justify-between text-[11px] font-bold tabular-nums">
+                  <div className="flex flex-wrap justify-between gap-1 text-[11px] font-bold tabular-nums">
                     <span className="text-[#64748B]">ব্যবহৃত: {toBanglaDigits(st.pct)}%</span>
                     <span style={{ color: st.barColor }}>
                       {st.isOver ? 'বাজেট অতিক্রম করেছে!' : st.isWarn ? 'সতর্ক সীমার কাছাকাছি' : 'নিয়ন্ত্রণে আছে'}
@@ -417,7 +417,7 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
             );
           })()
         ) : (
-          <div className="champagne-sheen rounded-[22px] p-4 flex items-center justify-between gap-3">
+          <div className="champagne-sheen rounded-[22px] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-bold text-[#0F172A]">মোট মাসিক বাজেট সেট করা হয়নি</p>
               <p className="text-xs text-[#64748B] mt-0.5">
@@ -427,7 +427,7 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
             <button
               type="button"
               onClick={() => openAddForm('overall')}
-              className="min-h-[38px] px-3 rounded-[14px] sky-white-gradient text-white text-xs font-bold shrink-0 whitespace-nowrap"
+              className="min-h-[42px] px-3.5 rounded-[14px] sky-white-gradient text-white text-xs font-bold shrink-0 whitespace-nowrap"
             >
               সেট করুন
             </button>
@@ -436,14 +436,14 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
 
         {/* Category Budgets List */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-[#64748B]">
               খাতভিত্তিক বাজেট ({toBanglaDigits(categoryBudgets.length)}টি)
             </h3>
             <button
               type="button"
               onClick={() => openAddForm('category')}
-              className="text-xs font-bold text-[#0284C7] hover:underline flex items-center gap-1"
+              className="min-h-[36px] text-xs font-bold text-[#0284C7] hover:underline flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
               খাত যোগ করুন
@@ -468,7 +468,7 @@ export const BudgetManagerSheet: React.FC<BudgetManagerSheetProps> = ({
                             {b.categoryName}
                           </span>
                           <span
-                            className="px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1"
+                            className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold flex items-center gap-1 shrink-0"
                             style={{
                               backgroundColor: st.isOver
                                 ? '#FFE4E6'

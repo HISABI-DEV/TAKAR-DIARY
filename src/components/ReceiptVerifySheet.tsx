@@ -195,49 +195,53 @@ export const ReceiptVerifySheet: React.FC<ReceiptVerifySheetProps> = ({
 
           {result.receipt && (
             <div className="rounded-[16px] bg-white/85 border border-white/95 p-3.5 space-y-2 text-xs">
-              <div className="flex justify-between gap-2">
-                <span className="text-[#64748B]">রসিদ নম্বর</span>
-                <span className="font-bold tabular-nums text-[#0284C7]">
+              <div className="flex justify-between gap-3">
+                <span className="text-[#64748B] shrink-0">রসিদ নম্বর</span>
+                <span className="font-bold tabular-nums text-[#0284C7] text-right min-w-0 break-all">
                   {result.receipt.receiptNumber}
                 </span>
               </div>
               {(result.receipt.collegeReceiptSerial || result.transaction?.collegeReceiptSerial) && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#64748B]">কলেজ রসিদ সিরিয়াল</span>
-                  <span className="font-extrabold tabular-nums text-[#0369A1]">
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#64748B] shrink-0">কলেজ রসিদ সিরিয়াল</span>
+                  <span className="font-extrabold tabular-nums text-[#0369A1] text-right min-w-0 break-all">
                     #{result.receipt.collegeReceiptSerial || result.transaction?.collegeReceiptSerial}
                   </span>
                 </div>
               )}
               {result.verifyCode && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#64748B]">ভেরিফিকেশন কোড</span>
-                  <span className="font-extrabold tabular-nums text-[#059669]">
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#64748B] shrink-0">ভেরিফিকেশন কোড</span>
+                  <span className="font-extrabold tabular-nums text-[#059669] text-right min-w-0 break-all">
                     {result.verifyCode}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between gap-2">
-                <span className="text-[#64748B]">টাকার পরিমাণ</span>
-                <span className="font-extrabold tabular-nums text-[#0F172A]">
+              <div className="flex justify-between gap-3">
+                <span className="text-[#64748B] shrink-0">টাকার পরিমাণ</span>
+                <span className="font-extrabold tabular-nums text-[#0F172A] text-right min-w-0">
                   {formatBDT(result.receipt.amountMinor)}
                 </span>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[#64748B]">ক্যাটাগরি</span>
-                <span className="font-bold text-[#0F172A]">{result.receipt.categoryName}</span>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#64748B] shrink-0">ক্যাটাগরি</span>
+                <span className="font-bold text-[#0F172A] text-right min-w-0 break-words">
+                  {result.receipt.categoryName}
+                </span>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[#64748B]">তারিখ ও সময়</span>
-                <span className="font-semibold text-[#0F172A]">
+              <div className="flex justify-between gap-3">
+                <span className="text-[#64748B] shrink-0">তারিখ ও সময়</span>
+                <span className="font-semibold text-[#0F172A] text-right min-w-0">
                   {formatBanglaDate(result.receipt.transactionDate)} ·{' '}
                   {formatBanglaTime(result.receipt.transactionTime)}
                 </span>
               </div>
               {profile?.fullName && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#64748B]">অ্যাকাউন্টধারী</span>
-                  <span className="font-semibold text-[#0F172A]">{profile.fullName}</span>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#64748B] shrink-0">অ্যাকাউন্টধারী</span>
+                  <span className="font-semibold text-[#0F172A] text-right min-w-0 break-words">
+                    {profile.fullName}
+                  </span>
                 </div>
               )}
 

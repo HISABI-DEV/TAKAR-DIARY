@@ -106,6 +106,75 @@ function formatIndianGrouping(num: number): string {
   return `${grouped},${lastThree}`;
 }
 
+const BANGLA_0_TO_99: readonly string[] = [
+  'শূন্য', 'এক', 'দুই', 'তিন', 'চার', 'পাঁচ', 'ছয়', 'সাত', 'আট', 'নয়',
+  'দশ', 'এগারো', 'বারো', 'তেরো', 'চৌদ্দ', 'পনেরো', 'ষোলো', 'সতেরো', 'আঠারো', 'উনিশ',
+  'বিশ', 'একুশ', 'বাইশ', 'তেইশ', 'চব্বিশ', 'পঁচিশ', 'ছাব্বিশ', 'সাতাশ', 'আঠাশ', 'ঊনত্রিশ',
+  'ত্রিশ', 'একত্রিশ', 'বত্রিশ', 'তেত্রিশ', 'চৌত্রিশ', 'পঁয়ত্রিশ', 'ছত্রিশ', 'সাঁইত্রিশ', 'আটত্রিশ', 'ঊনচল্লিশ',
+  'চল্লিশ', 'একচল্লিশ', 'বিয়াল্লিশ', 'তেতাল্লিশ', 'চুয়াল্লিশ', 'পঁয়তাল্লিশ', 'ছেচল্লিশ', 'সাতচল্লিশ', 'আটচল্লিশ', 'ঊনপঞ্চাশ',
+  'পঞ্চাশ', 'একান্ন', 'বাহান্ন', 'তিপ্পান্ন', 'চুয়ান্ন', 'পঞ্চান্ন', 'ছাপ্পান্ন', 'সাতান্ন', 'আটান্ন', 'ঊনষাট',
+  'ষাট', 'একষট্টি', 'বাষট্টি', 'তেষট্টি', 'চৌষট্টি', 'পঁয়ষট্টি', 'ছেষট্টি', 'সাতষট্টি', 'আটষট্টি', 'ঊনসত্তর',
+  'সত্তর', 'একাত্তর', 'বাহাত্তর', 'তিয়াত্তর', 'চুয়াত্তর', 'পঁচাত্তর', 'ছিয়াত্তর', 'সাতাত্তর', 'আটাত্তর', 'ঊনআশি',
+  'আশি', 'একাশি', 'বিরাশি', 'তিরাশি', 'চুরাশি', 'পঁচাশি', 'ছিয়াশি', 'সাতাশি', 'আটাশি', 'ঊননব্বই',
+  'নব্বই', 'একানব্বই', 'বিরানব্বই', 'তিরানব্বই', 'চুরানব্বই', 'পঁচানব্বই', 'ছিয়ানব্বই', 'সাতানব্বই', 'আটানব্বই', 'নিরানব্বই',
+];
+
+function integerToBanglaWords(num: number): string {
+  const n = Math.floor(Math.abs(num));
+  if (n === 0) return BANGLA_0_TO_99[0];
+
+  const parts: string[] = [];
+
+  const crore = Math.floor(n / 10000000);
+  let rem = n % 10000000;
+  if (crore > 0) {
+    parts.push(`${integerToBanglaWords(crore)} কোটি`);
+  }
+
+  const lakh = Math.floor(rem / 100000);
+  rem %= 100000;
+  if (lakh > 0) {
+    parts.push(`${BANGLA_0_TO_99[lakh] ?? integerToBanglaWords(lakh)} লক্ষ`);
+  }
+
+  const thousand = Math.floor(rem / 1000);
+  rem %= 1000;
+  if (thousand > 0) {
+    parts.push(`${BANGLA_0_TO_99[thousand] ?? integerToBanglaWords(thousand)} হাজার`);
+  }
+
+  const hundred = Math.floor(rem / 100);
+  rem %= 100;
+  if (hundred > 0) {
+    parts.push(`${BANGLA_0_TO_99[hundred] ?? integerToBanglaWords(hundred)} শত`);
+  }
+
+  if (rem > 0) {
+    parts.push(BANGLA_0_TO_99[rem] ?? String(rem));
+  }
+
+  return parts.join(' ');
+}
+
+export function formatBDTInBanglaWords(amountMinor: number): string {
+  if (!Number.isFinite(amountMinor)) return 'শূন্য টাকা মাত্র';
+  const isNegative = amountMinor < 0;
+  const absMinor = Math.abs(Math.round(amountMinor));
+  const major = Math.floor(absMinor / 100);
+  const paisa = absMinor % 100;
+
+  const chunks: string[] = [];
+  if (major > 0 || paisa === 0) {
+    chunks.push(`${integerToBanglaWords(major)} টাকা`);
+  }
+  if (paisa > 0) {
+    chunks.push(`${integerToBanglaWords(paisa)} পয়সা`);
+  }
+
+  const result = `${chunks.join(' ')} মাত্র`;
+  return isNegative ? `ঋণাত্মক ${result}` : result;
+}
+
 export function getDhakaNow(): { date: string; time: string; timestamp: number } {
   const now = new Date();
   const dateFmt = new Intl.DateTimeFormat('en-CA', {

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ActionSheet } from './components/ActionSheet';
 import { AuthScreen } from './components/AuthScreen';
+import { BudgetAlertSheet, type BudgetAlertItem } from './components/BudgetAlertSheet';
 import { BudgetManagerSheet } from './components/BudgetManagerSheet';
 import { CollegeFeesView } from './components/CollegeFeesView';
 import { DashboardView } from './components/DashboardView';
@@ -26,7 +27,10 @@ import { ProfileView } from './components/ProfileView';
 import { ReceiptVerifySheet } from './components/ReceiptVerifySheet';
 import { ReceiptViewerSheet } from './components/ReceiptViewerSheet';
 import { ReportsView } from './components/ReportsView';
-import { TransactionFormSheet } from './components/TransactionFormSheet';
+import {
+  TransactionFormSheet,
+  type TransactionEntryMode,
+} from './components/TransactionFormSheet';
 import { TransactionsView } from './components/TransactionsView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
@@ -105,15 +109,20 @@ function MainApp() {
   // Global Action Sheets
   const [txSheetOpen, setTxSheetOpen] = useState(false);
   const [txInitialType, setTxInitialType] = useState<TransactionType>('expense');
+  const [txInitialMode, setTxInitialMode] = useState<TransactionEntryMode>('manual');
   const [editingTx, setEditingTx] = useState<TransactionRecord | null>(null);
 
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
   const [viewingReceiptTx, setViewingReceiptTx] = useState<TransactionRecord | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
+  const [budgetAlertOpen, setBudgetAlertOpen] = useState(false);
+  const [customBudgetAlerts, setCustomBudgetAlerts] = useState<BudgetAlertItem[] | null>(null);
   const [loansSheetOpen, setLoansSheetOpen] = useState(false);
   const [verifyReceiptOpen, setVerifyReceiptOpen] = useState(false);
   const [verifyInitialQuery, setVerifyInitialQuery] = useState('');
+
+  const queuedBudgetAlertRef = useRef<BudgetAlertItem[] | null>(null);
 
   // Toast Notification
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -311,6 +320,100 @@ function MainApp() {
     }
   }, [isOnline, authUser, syncPendingQueue]);
 
+  const dhakaDateNow = getDhakaNow().date;
+  const activeCurrentMonthKey = dhakaDateNow.slice(0, 7);
+
+  const computeBudgetAlerts = useCallback(
+    (extraExpense?: { categoryName: string; transactionDate: string; amountMinor: number }): BudgetAlertItem[] => {
+      const monthBudgets = budgets.filter((b) => b.monthKey === activeCurrentMonthKey);
+      if (monthBudgets.length === 0) return [];
+      let totalMonthExpense = 0;
+      const catMap = new Map<string, number>();
+      for (const tx of transactions) {
+        if (tx.status === 'voided' || tx.transactionType !== 'expense') continue;
+        if (!tx.transactionDate.startsWith(activeCurrentMonthKey)) continue;
+        totalMonthExpense += tx.amountMinor;
+        catMap.set(tx.categoryName, (catMap.get(tx.categoryName) ?? 0) + tx.amountMinor);
+      }
+      if (
+        extraExpense &&
+        extraExpense.amountMinor > 0 &&
+        extraExpense.transactionDate.startsWith(activeCurrentMonthKey)
+      ) {
+        totalMonthExpense += extraExpense.amountMinor;
+        catMap.set(
+          extraExpense.categoryName,
+          (catMap.get(extraExpense.categoryName) ?? 0) + extraExpense.amountMinor
+        );
+      }
+      return monthBudgets
+        .map((b) => {
+          const spent =
+            b.scope === 'overall' ? totalMonthExpense : (catMap.get(b.categoryName) ?? 0);
+          const pct = b.limitMinor > 0 ? Math.round((spent / b.limitMinor) * 100) : 0;
+          return { budget: b, spent, pct };
+        })
+        .filter((item) => item.pct >= item.budget.alertThresholdPct)
+        .sort((a, b) => b.pct - a.pct);
+    },
+    [budgets, transactions, activeCurrentMonthKey]
+  );
+
+  const activeBudgetAlerts = React.useMemo(
+    () => computeBudgetAlerts(),
+    [computeBudgetAlerts]
+  );
+
+  // Show unacknowledged exceeded (>=100%) budget popup alert cleanly without spamming
+  useEffect(() => {
+    if (!authUser || dataLoading) return;
+    if (settings?.notificationsEnabled === false) return;
+    if (
+      txSheetOpen ||
+      viewingReceipt ||
+      budgetSheetOpen ||
+      loansSheetOpen ||
+      verifyReceiptOpen ||
+      budgetAlertOpen
+    ) {
+      return;
+    }
+    const exceeded = activeBudgetAlerts.filter((a) => a.pct >= 100);
+    if (exceeded.length === 0) return;
+
+    const storageKey = `takar_budget_over_ack_${authUser.uid}_${activeCurrentMonthKey}`;
+    const signature = exceeded
+      .map((a) => `${a.budget.budgetId}:${Math.floor(a.pct / 25) * 25}`)
+      .sort()
+      .join('|');
+
+    try {
+      const prevSig = localStorage.getItem(storageKey);
+      if (prevSig === signature) return;
+      localStorage.setItem(storageKey, signature);
+    } catch {
+      // Ignore storage failures
+    }
+
+    const timer = setTimeout(() => {
+      setCustomBudgetAlerts(null);
+      setBudgetAlertOpen(true);
+    }, 550);
+    return () => clearTimeout(timer);
+  }, [
+    authUser,
+    dataLoading,
+    settings?.notificationsEnabled,
+    txSheetOpen,
+    viewingReceipt,
+    budgetSheetOpen,
+    loansSheetOpen,
+    verifyReceiptOpen,
+    budgetAlertOpen,
+    activeBudgetAlerts,
+    activeCurrentMonthKey,
+  ]);
+
   const handleQueueOffline = (item: {
     idempotencyKey: string;
     userId: string;
@@ -324,15 +427,20 @@ function MainApp() {
     setOfflineQueue(next);
   };
 
-  const handleOpenQuickAdd = (type: TransactionType) => {
+  const handleOpenQuickAdd = (
+    type: TransactionType,
+    mode: TransactionEntryMode = 'manual'
+  ) => {
     setEditingTx(null);
     setTxInitialType(type);
+    setTxInitialMode(mode);
     setTxSheetOpen(true);
   };
 
   const handleEditTx = (tx: TransactionRecord) => {
     setEditingTx(tx);
     setTxInitialType(tx.transactionType);
+    setTxInitialMode('manual');
     setTxSheetOpen(true);
   };
 
@@ -551,28 +659,6 @@ function MainApp() {
 
   const unpaidFees = collegeFees.filter((f) => f.remainingDueMinor > 0);
   const dhakaNow = getDhakaNow();
-  const currentMonthKey = dhakaNow.date.slice(0, 7);
-
-  const activeBudgetAlerts = (() => {
-    const monthBudgets = budgets.filter((b) => b.monthKey === currentMonthKey);
-    if (monthBudgets.length === 0) return [];
-    let totalMonthExpense = 0;
-    const catMap = new Map<string, number>();
-    for (const tx of transactions) {
-      if (tx.status === 'voided' || tx.transactionType !== 'expense') continue;
-      if (!tx.transactionDate.startsWith(currentMonthKey)) continue;
-      totalMonthExpense += tx.amountMinor;
-      catMap.set(tx.categoryName, (catMap.get(tx.categoryName) ?? 0) + tx.amountMinor);
-    }
-    return monthBudgets
-      .map((b) => {
-        const spent =
-          b.scope === 'overall' ? totalMonthExpense : (catMap.get(b.categoryName) ?? 0);
-        const pct = b.limitMinor > 0 ? Math.round((spent / b.limitMinor) * 100) : 0;
-        return { budget: b, spent, pct };
-      })
-      .filter((item) => item.pct >= item.budget.alertThresholdPct);
-  })();
 
   const dueLoans = loans.filter(
     (l) => l.remainingAmountMinor > 0 && l.dueDate && l.dueDate <= dhakaNow.date
@@ -695,6 +781,10 @@ function MainApp() {
               setActiveTab('profile');
             }}
             onOpenBudgetSheet={() => setBudgetSheetOpen(true)}
+            onOpenBudgetAlertSheet={() => {
+              setCustomBudgetAlerts(null);
+              setBudgetAlertOpen(true);
+            }}
             onOpenLoansSheet={() => setLoansSheetOpen(true)}
             onSelectTransaction={handleSelectDashboardTx}
           />
@@ -724,6 +814,14 @@ function MainApp() {
             onOpenReceipt={(r, tx) => {
               setViewingReceipt(r);
               setViewingReceiptTx(tx ?? null);
+            }}
+            onExpenseAdded={(exp) => {
+              if (settings?.notificationsEnabled === false) return;
+              const alerts = computeBudgetAlerts(exp);
+              if (alerts.length > 0) {
+                setCustomBudgetAlerts(alerts);
+                setBudgetAlertOpen(true);
+              }
             }}
             onNotify={notify}
           />
@@ -829,13 +927,35 @@ function MainApp() {
         }}
         userId={authUser.uid}
         initialType={txInitialType}
+        initialMode={txInitialMode}
         editingTx={editingTx}
         categories={categories}
         isOnline={isOnline}
         onQueueOffline={handleQueueOffline}
-        onSuccess={(msg, receiptId) => {
-          notify(msg, 'success');
+        onSuccess={(msg, receiptId, savedTx) => {
+          let triggeredAlerts: BudgetAlertItem[] = [];
+          if (
+            savedTx &&
+            savedTx.transactionType === 'expense' &&
+            settings?.notificationsEnabled !== false
+          ) {
+            triggeredAlerts = computeBudgetAlerts({
+              categoryName: savedTx.categoryName,
+              transactionDate: savedTx.transactionDate,
+              amountMinor: savedTx.amountMinor,
+            });
+          }
+
+          if (triggeredAlerts.length > 0 && triggeredAlerts.some((a) => a.pct >= 100)) {
+            notify('⚠️ মাসিক বাজেটের সীমা অতিক্রম করেছে! রসিদ ও সতর্কতা দেখুন।', 'error');
+          } else {
+            notify(msg, 'success');
+          }
+
           if (receiptId) {
+            if (triggeredAlerts.length > 0) {
+              queuedBudgetAlertRef.current = triggeredAlerts;
+            }
             setTimeout(() => {
               const found = receiptsRef.current.find((r) => r.receiptId === receiptId);
               if (found) {
@@ -843,8 +963,15 @@ function MainApp() {
                   transactionsRef.current.find((t) => t.receiptId === receiptId) ?? null;
                 setViewingReceipt(found);
                 setViewingReceiptTx(linkedTx);
+              } else if (triggeredAlerts.length > 0) {
+                queuedBudgetAlertRef.current = null;
+                setCustomBudgetAlerts(triggeredAlerts);
+                setBudgetAlertOpen(true);
               }
             }, 400);
+          } else if (triggeredAlerts.length > 0) {
+            setCustomBudgetAlerts(triggeredAlerts);
+            setBudgetAlertOpen(true);
           }
         }}
       />
@@ -855,6 +982,12 @@ function MainApp() {
         onClose={() => {
           setViewingReceipt(null);
           setViewingReceiptTx(null);
+          if (queuedBudgetAlertRef.current && queuedBudgetAlertRef.current.length > 0) {
+            const pending = queuedBudgetAlertRef.current;
+            queuedBudgetAlertRef.current = null;
+            setCustomBudgetAlerts(pending);
+            setBudgetAlertOpen(true);
+          }
         }}
         receipt={viewingReceipt}
         transaction={viewingReceiptTx}
@@ -864,6 +997,17 @@ function MainApp() {
           setVerifyInitialQuery(qrPayload);
           setVerifyReceiptOpen(true);
         }}
+      />
+
+      {/* Global Monthly Budget Exceeded / Warning Popup Alert */}
+      <BudgetAlertSheet
+        isOpen={budgetAlertOpen}
+        onClose={() => {
+          setBudgetAlertOpen(false);
+          setCustomBudgetAlerts(null);
+        }}
+        alerts={customBudgetAlerts ?? activeBudgetAlerts}
+        onManageBudgets={() => setBudgetSheetOpen(true)}
       />
 
       {/* Global Monthly Budget Manager Sheet */}

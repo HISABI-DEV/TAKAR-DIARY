@@ -172,7 +172,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-[16px] bg-gradient-to-br from-white to-[#E0F2FE] border border-white/90 p-2 flex items-center justify-center shadow-xs shrink-0">
             <img
               src="/assets/aistudio/transaction-history_58d27f80.png"
@@ -180,9 +180,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               className="w-full h-full object-contain"
             />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-[#0F172A]">লেনদেনের ইতিহাস</h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
+              লেনদেনের ইতিহাস
+            </h1>
+            <p className="text-xs text-[#64748B] mt-0.5 truncate">
               মোট {toBanglaDigits(filtered.length)}টি লেনদেন প্রদর্শিত হচ্ছে
             </p>
           </div>
@@ -191,7 +193,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         <button
           type="button"
           onClick={() => setShowFilterSheet(true)}
-          className="min-h-[44px] px-4 rounded-[18px] glass-card text-[#0284C7] text-xs font-bold flex items-center gap-2 hover:bg-white/85 transition-colors"
+          className="min-h-[44px] px-4 rounded-[18px] glass-card text-[#0284C7] text-xs font-bold flex items-center gap-2 hover:bg-white/85 transition-colors shrink-0"
         >
           <Filter className="w-4 h-4" />
           <span>ফিল্টার</span>
@@ -204,10 +206,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Type Segmented Controls */}
-      <div className="grid grid-cols-4 gap-1 sm:gap-1.5 p-1.5 rounded-[18px] bg-white/60 border border-white/85 backdrop-blur-xl">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-[18px] bg-white/60 border border-white/85 backdrop-blur-xl">
         {(
           [
-            { id: 'all', label: 'সব' },
+            { id: 'all', label: 'সব লেনদেন' },
             { id: 'income', label: 'আয়' },
             { id: 'expense', label: 'ব্যয়' },
             { id: 'college', label: 'কলেজ ফি' },
@@ -217,7 +219,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             key={tab.id}
             type="button"
             onClick={() => setTypeFilter(tab.id)}
-            className={`min-h-[40px] min-w-0 px-1 rounded-[14px] text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap truncate ${
+            className={`min-h-[42px] min-w-0 px-2 rounded-[14px] text-xs font-bold transition-all whitespace-nowrap truncate ${
               typeFilter === tab.id
                 ? 'sky-white-gradient text-white shadow-sm'
                 : 'text-[#64748B] hover:text-[#0F172A]'
@@ -342,10 +344,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowDatePicker(true)}
-                className="flex-1 min-h-[46px] px-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm font-semibold text-[#0F172A] flex items-center gap-2"
+                className="flex-1 min-w-0 min-h-[46px] px-4 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-sm font-semibold text-[#0F172A] flex items-center gap-2"
               >
-                <Calendar className="w-4 h-4 text-[#0284C7]" />
-                <span>
+                <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" />
+                <span className="truncate">
                   {selectedDate ? formatBanglaDate(selectedDate) : 'তারিখ নির্বাচন করুন'}
                 </span>
               </button>
@@ -353,7 +355,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedDate('')}
-                  className="min-h-[46px] px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] text-xs font-bold"
+                  className="min-h-[46px] px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] text-xs font-bold shrink-0"
                 >
                   মুছুন
                 </button>
@@ -496,20 +498,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         subtitle={detailTx ? `RECEIPT: ${detailTx.receiptNumber}` : undefined}
         footer={
           detailTx && (
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => openLinkedReceipt(detailTx)}
-                className="min-w-0 min-h-[46px] px-2 sm:px-3 rounded-[18px] sky-white-gradient text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+                className="col-span-2 sm:col-span-1 min-w-0 min-h-[46px] px-3 rounded-[18px] sky-white-gradient text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-md bg-white/95 p-0.5 flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-md bg-white/95 p-0.5 flex items-center justify-center shrink-0">
                   <img
                     src="/assets/aistudio/bill_f6b5d773.png"
                     alt="রসিদ"
                     className="w-full h-full object-contain"
                   />
                 </span>
-                <span className="truncate">রসিদ দেখুন</span>
+                <span>রসিদ দেখুন</span>
               </button>
 
               <button
@@ -519,19 +521,19 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setDetailTx(null);
                   onEditTransaction(target);
                 }}
-                className="min-w-0 min-h-[46px] px-2 sm:px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+                className="min-w-0 min-h-[46px] px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <Edit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="truncate">সম্পাদনা</span>
+                <Edit3 className="w-4 h-4 shrink-0" />
+                <span>সম্পাদনা</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setConfirmDeleteTx(detailTx)}
-                className="min-w-0 min-h-[46px] px-2 sm:px-3 rounded-[18px] bg-[#FFF1F2] text-[#F43F5E] border border-[#FECDD3] font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+                className="min-w-0 min-h-[46px] px-3 rounded-[18px] bg-[#FFF1F2] text-[#F43F5E] border border-[#FECDD3] font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="truncate">মুছুন</span>
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>মুছুন</span>
               </button>
             </div>
           )

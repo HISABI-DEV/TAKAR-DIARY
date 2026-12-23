@@ -330,7 +330,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-[16px] bg-white/70 border border-[#E2E8F0]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-[16px] bg-white/70 border border-[#E2E8F0]">
             {(
               [
                 { id: 'all', label: 'সব' },
@@ -343,7 +343,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`min-h-[38px] rounded-[12px] text-xs font-bold transition-all whitespace-nowrap ${
+                className={`min-h-[40px] rounded-[12px] text-xs font-bold transition-all whitespace-nowrap ${
                   filter === tab.id
                     ? 'sky-white-gradient text-white shadow-sm'
                     : 'text-[#64748B] hover:text-[#0F172A]'
@@ -399,7 +399,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                             {loan.personName}
                           </p>
                           <span
-                            className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                            className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold shrink-0"
                             style={{
                               backgroundColor: isSettled
                                 ? '#E2E8F0'
@@ -416,7 +416,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                             {isSettled ? 'সম্পূর্ণ শোধিত' : isLent ? 'পাওনা' : 'দেনা'}
                           </span>
                           {isOverdue && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#B45309]">
+                            <span className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold bg-[#FEF3C7] text-[#B45309] shrink-0">
                               মেয়াদ উত্তীর্ণ
                             </span>
                           )}
@@ -557,7 +557,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-xs font-bold text-[#0F172A] mb-1">লেনদেনের তারিখ</label>
               <button
@@ -650,13 +650,13 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
         zIndexClass="z-[60]"
         footer={
           selectedLoan && (
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setDeletingLoan(selectedLoan)}
-                className="min-h-[46px] px-4 rounded-[18px] bg-[#FFF1F2] text-[#F43F5E] font-bold text-xs flex items-center gap-1.5 shrink-0"
+                className="min-h-[46px] px-4 rounded-[18px] bg-[#FFF1F2] text-[#F43F5E] font-bold text-xs flex items-center justify-center gap-1.5 shrink-0"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4 shrink-0" />
                 <span>মুছুন</span>
               </button>
 
@@ -664,7 +664,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => openSettleSheet(selectedLoan)}
-                  className="flex-1 min-h-[46px] rounded-[18px] sky-white-gradient text-white font-bold text-sm"
+                  className="flex-1 min-w-[160px] min-h-[46px] px-3 rounded-[18px] sky-white-gradient text-white font-bold text-sm whitespace-nowrap"
                 >
                   {selectedLoan.loanType === 'lent' ? 'পাওনা আদায় করুন' : 'ধার পরিশোধ করুন'}
                 </button>
@@ -675,15 +675,15 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
       >
         {selectedLoan && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              <div className="min-w-0 card-3d-sky rounded-[16px] p-3">
-                <p className="text-[10px] text-[#075985] font-bold truncate">মোট টাকা</p>
-                <p className="text-xs sm:text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="col-span-2 sm:col-span-1 min-w-0 card-3d-sky rounded-[16px] p-3">
+                <p className="text-[11px] text-[#075985] font-bold truncate">মোট টাকা</p>
+                <p className="text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">
                   {formatBDT(selectedLoan.totalAmountMinor)}
                 </p>
               </div>
               <div className="min-w-0 card-3d-income rounded-[16px] p-3">
-                <p className="text-[10px] text-[#065F46] font-bold truncate">
+                <p className="text-[11px] text-[#065F46] font-bold truncate">
                   {selectedLoan.loanType === 'lent' ? 'আদায় হয়েছে' : 'পরিশোধিত'}
                 </p>
                 <p className="text-xs sm:text-sm font-extrabold text-[#064E3B] tabular-nums mt-0.5 break-words">
@@ -691,7 +691,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                 </p>
               </div>
               <div className="min-w-0 card-3d-expense rounded-[16px] p-3">
-                <p className="text-[10px] text-[#9F1239] font-bold truncate">বাকি</p>
+                <p className="text-[11px] text-[#9F1239] font-bold truncate">বাকি</p>
                 <p className="text-xs sm:text-sm font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
                   {formatBDT(selectedLoan.remainingAmountMinor)}
                 </p>
@@ -700,29 +700,29 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
 
             <div className="glass-card rounded-[20px] p-4 space-y-2.5 text-xs">
               <div className="flex justify-between gap-3">
-                <span className="text-[#64748B]">ধরন</span>
-                <span className="font-bold text-[#0F172A]">
+                <span className="text-[#64748B] shrink-0">ধরন</span>
+                <span className="font-bold text-[#0F172A] text-right min-w-0 break-words">
                   {selectedLoan.loanType === 'lent' ? 'ধার দিয়েছি (পাওনা)' : 'ধার নিয়েছি (দেনা)'}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#64748B]">তারিখ</span>
-                <span className="font-bold text-[#0F172A]">
+                <span className="text-[#64748B] shrink-0">তারিখ</span>
+                <span className="font-bold text-[#0F172A] text-right min-w-0">
                   {formatBanglaDate(selectedLoan.loanDate)}
                 </span>
               </div>
               {selectedLoan.dueDate && (
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#64748B]">পরিশোধের তারিখ</span>
-                  <span className="font-bold text-[#0284C7]">
+                  <span className="text-[#64748B] shrink-0">পরিশোধের তারিখ</span>
+                  <span className="font-bold text-[#0284C7] text-right min-w-0">
                     {formatBanglaDate(selectedLoan.dueDate)}
                   </span>
                 </div>
               )}
               {selectedLoan.personPhone && (
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#64748B]">ফোন নম্বর</span>
-                  <span className="font-bold tabular-nums text-[#0F172A]">
+                  <span className="text-[#64748B] shrink-0">ফোন নম্বর</span>
+                  <span className="font-bold tabular-nums text-[#0F172A] text-right min-w-0 break-all">
                     {selectedLoan.personPhone}
                   </span>
                 </div>
@@ -730,7 +730,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
               {selectedLoan.note && (
                 <div className="pt-2 border-t border-[#E2E8F0]">
                   <p className="text-[#64748B] mb-0.5">নোট</p>
-                  <p className="text-[#0F172A] font-medium leading-relaxed">{selectedLoan.note}</p>
+                  <p className="text-[#0F172A] font-medium leading-relaxed break-words">{selectedLoan.note}</p>
                 </div>
               )}
             </div>
@@ -760,12 +760,12 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
       >
         {selectedLoan && (
           <form id="settle-loan-form" onSubmit={(e) => void handleConfirmSettle(e)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 data-dialpad-keep="true"
                 onClick={() => setSettleAmountInput(String(selectedLoan.remainingAmountMinor / 100))}
-                className="min-h-[40px] rounded-[14px] bg-white/85 border border-[#E2E8F0] text-xs font-bold text-[#0284C7]"
+                className="min-h-[44px] px-3 rounded-[14px] bg-white/85 border border-[#E2E8F0] text-xs font-bold text-[#0284C7] tabular-nums"
               >
                 সম্পূর্ণ ({formatBDT(selectedLoan.remainingAmountMinor)})
               </button>
@@ -777,7 +777,7 @@ export const LoansSheet: React.FC<LoansSheetProps> = ({
                     String(Math.max(1, Math.round(selectedLoan.remainingAmountMinor / 200)))
                   )
                 }
-                className="min-h-[40px] rounded-[14px] bg-white/85 border border-[#E2E8F0] text-xs font-bold text-[#0F172A]"
+                className="min-h-[44px] px-3 rounded-[14px] bg-white/85 border border-[#E2E8F0] text-xs font-bold text-[#0F172A]"
               >
                 অর্ধেক পরিমাণ
               </button>

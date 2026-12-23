@@ -309,7 +309,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <div className="space-y-6 pb-8">
       {/* Top Page Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1 min-w-[200px]">
           <button
             type="button"
             onClick={onBack}
@@ -328,7 +328,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
           {isDirty && (
             <button
               type="button"
@@ -466,10 +466,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </section>
 
       {/* 3D Activity Summary Cards */}
-      <section className="grid grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="min-w-0 card-3d-sky rounded-[20px] p-3.5 sm:p-4">
-          <p className="text-[11px] sm:text-xs font-bold text-[#075985] truncate">মোট লেনদেন</p>
-          <p className="text-lg sm:text-2xl font-extrabold text-[#0C4A6E] tabular-nums mt-1">
+      <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="col-span-2 sm:col-span-1 min-w-0 card-3d-sky rounded-[20px] p-3.5 sm:p-4">
+          <p className="text-xs font-bold text-[#075985] truncate">মোট লেনদেন</p>
+          <p className="text-xl sm:text-2xl font-extrabold text-[#0C4A6E] tabular-nums mt-1">
             {toBanglaDigits(transactionsCount)}টি
           </p>
         </div>
@@ -641,9 +641,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
                   নিবন্ধিত লগইন মোবাইল নম্বর
                 </label>
-                <div className="min-h-[48px] px-4 rounded-[18px] bg-slate-100/80 border border-[#E2E8F0] flex items-center justify-between text-sm font-bold tabular-nums text-[#475569]">
-                  <span>{profile?.phoneNumber || '—'}</span>
-                  <span className="text-[10px] font-semibold text-[#0284C7]">ভেরিফাইড</span>
+                <div className="min-h-[48px] px-4 rounded-[18px] bg-slate-100/80 border border-[#E2E8F0] flex items-center justify-between gap-2 text-sm font-bold tabular-nums text-[#475569] min-w-0">
+                  <span className="truncate">{profile?.phoneNumber || '—'}</span>
+                  <span className="text-[10px] font-semibold text-[#0284C7] shrink-0">ভেরিফাইড</span>
                 </div>
               </div>
             </div>
@@ -728,7 +728,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
                     সেমিস্টার
@@ -769,7 +769,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
                     বোর্ড রোল নম্বর
@@ -880,7 +880,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
 
           {/* Primary Save Action */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
             {isDirty && (
               <button
                 type="button"
@@ -893,7 +893,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 min-h-[50px] px-5 rounded-[18px] sky-white-gradient text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
+              className="flex-1 min-w-[200px] min-h-[50px] px-5 rounded-[18px] sky-white-gradient text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
             >
               <Check className="w-4 h-4 shrink-0" />
               <span>{saving ? 'সংরক্ষণ হচ্ছে...' : 'প্রোফাইল তথ্য সংরক্ষণ করুন'}</span>

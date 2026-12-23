@@ -42,6 +42,11 @@ interface CollegeFeesViewProps {
   transactions: TransactionRecord[];
   receipts: ReceiptRecord[];
   onOpenReceipt: (receipt: ReceiptRecord, tx?: TransactionRecord) => void;
+  onExpenseAdded?: (expense: {
+    categoryName: string;
+    transactionDate: string;
+    amountMinor: number;
+  }) => void;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
 
@@ -51,6 +56,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
   transactions,
   receipts,
   onOpenReceipt,
+  onExpenseAdded,
   onNotify,
 }) => {
   const [showAddSheet, setShowAddSheet] = useState(false);
@@ -255,6 +261,13 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
       });
       setShowAddSheet(false);
       onNotify('কলেজ ফি সফলভাবে যুক্ত হয়েছে!', 'success');
+      if (paidMinor > 0) {
+        onExpenseAdded?.({
+          categoryName: feeCategory,
+          transactionDate: effectiveTxDate,
+          amountMinor: paidMinor,
+        });
+      }
     } catch {
       onNotify('কলেজ ফি সংরক্ষণ করা যায়নি।', 'error');
     } finally {
@@ -298,6 +311,11 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
       setPayTargetFee(null);
       setSelectedFee(null);
       onNotify(`ফি পরিশোধ সফল হয়েছে! রসিদ: ${result.receiptNumber}`, 'success');
+      onExpenseAdded?.({
+        categoryName: payTargetFee.feeCategory,
+        transactionDate: payDate,
+        amountMinor: payMinor,
+      });
     } catch {
       onNotify('ফি পরিশোধ সংরক্ষণ করা যায়নি।', 'error');
     } finally {
@@ -323,7 +341,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-[16px] bg-gradient-to-br from-white to-[#E0F2FE] border border-white/90 p-1.5 flex items-center justify-center shadow-xs shrink-0">
             <img
               src="/assets/aistudio/scholarship_50a42429.png"
@@ -331,9 +349,11 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
               className="w-full h-full object-contain"
             />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-[#0F172A]">কলেজের হিসাব ও ফি</h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
+              কলেজের হিসাব ও ফি
+            </h1>
+            <p className="text-xs text-[#64748B] mt-0.5 leading-snug">
               আংশিক পরিশোধ, বকেয়া ট্র্যাকিং ও প্রতিটি কিস্তির আলাদা রসিদ
             </p>
           </div>
@@ -341,9 +361,9 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="min-h-[44px] px-4 rounded-[18px] sky-white-gradient text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform whitespace-nowrap"
+          className="min-h-[44px] px-4 rounded-[18px] sky-white-gradient text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform whitespace-nowrap shrink-0"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4 shrink-0" />
           <span>নতুন ফি যুক্ত করুন</span>
         </button>
       </div>
@@ -482,7 +502,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-xs tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
                       <span className="text-[#10B981] font-semibold">
                         পরিশোধ: {formatBDT(fee.paidAmountMinor)}
                       </span>
@@ -492,8 +512,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-[#64748B] pt-1">
-                    <span>মোট: {formatBDT(fee.totalAmountMinor)}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[#64748B] pt-1">
+                    <span className="tabular-nums">মোট: {formatBDT(fee.totalAmountMinor)}</span>
                     <span>শেষ তারিখ: {formatBanglaDate(fee.dueDate)}</span>
                   </div>
 
@@ -504,12 +524,12 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-2.5 pt-1">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1">
                   {fee.remainingDueMinor > 0 && (
                     <button
                       type="button"
                       onClick={() => handleStartPartialPay(fee)}
-                      className="min-w-0 flex-1 min-h-[44px] px-2.5 sm:px-3 rounded-[18px] sky-white-gradient text-white text-[11px] sm:text-xs font-bold active:scale-[0.98] transition-transform whitespace-nowrap truncate"
+                      className="min-w-[130px] flex-1 min-h-[44px] px-3 rounded-[18px] sky-white-gradient text-white text-xs font-bold active:scale-[0.98] transition-transform whitespace-nowrap"
                     >
                       টাকা পরিশোধ করুন
                     </button>
@@ -517,9 +537,9 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedFee(fee)}
-                    className="min-w-0 flex-1 min-h-[44px] px-2.5 sm:px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                    className="min-w-[130px] flex-1 min-h-[44px] px-3 rounded-[18px] bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#0284C7] text-xs font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
                   >
-                    <span className="truncate">বিস্তারিত ও কিস্তি</span>
+                    <span>বিস্তারিত ও কিস্তি</span>
                     <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                   </button>
                 </div>
@@ -597,7 +617,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
                 মোট নির্ধারিত টাকা (৳)
@@ -994,12 +1014,12 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
         subtitle={selectedFee ? `${selectedFee.feeCategory} · ${selectedFee.semester}` : undefined}
         footer={
           selectedFee && (
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
               {selectedFee.remainingDueMinor > 0 && (
                 <button
                   type="button"
                   onClick={() => handleStartPartialPay(selectedFee)}
-                  className="flex-1 min-h-[46px] rounded-[18px] sky-white-gradient text-white font-bold text-xs"
+                  className="flex-1 min-w-[160px] min-h-[46px] px-3 rounded-[18px] sky-white-gradient text-white font-bold text-xs whitespace-nowrap"
                 >
                   নতুন কিস্তি পরিশোধ করুন
                 </button>
@@ -1007,9 +1027,9 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setDeleteTargetFee(selectedFee)}
-                className="min-h-[46px] px-4 rounded-[18px] bg-[#FFF1F2] text-[#F43F5E] border border-[#FECDD3] font-bold text-xs flex items-center gap-1.5"
+                className="min-h-[46px] px-4 rounded-[18px] bg-[#FFF1F2] text-[#F43F5E] border border-[#FECDD3] font-bold text-xs flex items-center justify-center gap-1.5 shrink-0"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4 shrink-0" />
                 <span>মুছুন</span>
               </button>
             </div>
@@ -1018,19 +1038,19 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
       >
         {selectedFee && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5 text-center">
-              <div className="min-w-0 card-3d-sky rounded-[18px] p-2.5 sm:p-3">
-                <p className="text-[10px] sm:text-[11px] text-[#075985] font-bold">মোট</p>
-                <p className="text-xs sm:text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">{formatBDT(selectedFee.totalAmountMinor)}</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 text-center">
+              <div className="col-span-2 sm:col-span-1 min-w-0 card-3d-sky rounded-[18px] p-2.5 sm:p-3">
+                <p className="text-[11px] text-[#075985] font-bold">মোট</p>
+                <p className="text-sm font-extrabold text-[#0C4A6E] tabular-nums mt-0.5 break-words">{formatBDT(selectedFee.totalAmountMinor)}</p>
               </div>
               <div className="min-w-0 rounded-[18px] card-3d-income p-2.5 sm:p-3">
-                <p className="text-[10px] sm:text-[11px] text-[#065F46] font-bold">পরিশোধ</p>
+                <p className="text-[11px] text-[#065F46] font-bold">পরিশোধ</p>
                 <p className="text-xs sm:text-sm font-extrabold text-[#064E3B] tabular-nums mt-0.5 break-words">
                   {formatBDT(selectedFee.paidAmountMinor)}
                 </p>
               </div>
               <div className="min-w-0 rounded-[18px] card-3d-expense p-2.5 sm:p-3">
-                <p className="text-[10px] sm:text-[11px] text-[#9F1239] font-bold">বাকি</p>
+                <p className="text-[11px] text-[#9F1239] font-bold">বাকি</p>
                 <p className="text-xs sm:text-sm font-extrabold text-[#881337] tabular-nums mt-0.5 break-words">
                   {formatBDT(selectedFee.remainingDueMinor)}
                 </p>
@@ -1039,8 +1059,8 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
 
             {selectedFee.collegeReceiptSerial && (
               <div className="rounded-[18px] bg-[#F0F9FF] border border-[#BAE6FD] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#0369A1]">কলেজ রসিদ সিরিয়াল নম্বর</span>
-                <span className="font-extrabold text-[#0284C7] tabular-nums">
+                <span className="font-semibold text-[#0369A1] shrink-0">কলেজ রসিদ সিরিয়াল নম্বর</span>
+                <span className="font-extrabold text-[#0284C7] tabular-nums break-all text-right min-w-0">
                   #{selectedFee.collegeReceiptSerial}
                 </span>
               </div>
@@ -1072,7 +1092,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                     return (
                       <div
                         key={tx.transactionId}
-                        className="p-3.5 flex items-center justify-between gap-3"
+                        className="p-3.5 flex items-center justify-between gap-2.5"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <PaymentMethodBadge method={tx.paymentMethod} size="sm" showLabel={false} />
@@ -1080,11 +1100,11 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                             <p className="text-xs font-bold text-[#0F172A] tabular-nums">
                               {formatBDT(tx.amountMinor)}
                             </p>
-                            <p className="text-[11px] text-[#64748B]">
+                            <p className="text-[11px] text-[#64748B] truncate">
                               {formatBanglaDate(tx.transactionDate)} · {tx.receiptNumber}
                             </p>
                             {tx.collegeReceiptSerial && (
-                              <p className="text-[11px] font-bold text-[#0284C7] tabular-nums">
+                              <p className="text-[11px] font-bold text-[#0284C7] tabular-nums truncate">
                                 কলেজ সিরিয়াল: #{tx.collegeReceiptSerial}
                               </p>
                             )}
@@ -1094,7 +1114,7 @@ export const CollegeFeesView: React.FC<CollegeFeesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenReceipt(foundReceipt, tx)}
-                            className="min-h-[36px] px-3 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] text-xs font-bold flex items-center gap-1.5"
+                            className="min-h-[40px] px-3 rounded-[14px] bg-white/80 border border-[#E2E8F0] text-[#0284C7] text-xs font-bold flex items-center gap-1.5 shrink-0"
                           >
                             <img
                               src="/assets/aistudio/bill_f6b5d773.png"
